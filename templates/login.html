@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <script src="/static/js/theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - {{ brand.app_name }}</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:        var(--c-0f1117);
+            --surface:   var(--c-1a1d27);
+            --border:    var(--c-2a2d3a);
+            --accent:    var(--c-4f8ef7);
+            --accent-h:  var(--c-3a7aee);
+            --text:      var(--c-e2e8f0);
+            --text-muted:var(--c-8892a4);
+            --danger:    var(--c-ef4444);
+            --radius:    10px;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 40px 36px;
+            width: 100%;
+            max-width: 380px;
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--accent);
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+
+        .logo-icon svg { width: 26px; height: 26px; fill: var(--c-fff); }
+
+        .logo h1 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .logo p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .field {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            color: var(--text);
+            font-size: 14px;
+            padding: 10px 12px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        input:focus { border-color: var(--accent); }
+
+        .btn {
+            width: 100%;
+            background: var(--accent);
+            color: var(--c-fff);
+            border: none;
+            border-radius: 7px;
+            font-size: 15px;
+            font-weight: 600;
+            padding: 11px;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: background 0.15s, opacity 0.15s;
+        }
+
+        .btn:hover { background: var(--accent-h); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .error-msg {
+            background: var(--c-r239-68-68-a0_12);
+            border: 1px solid var(--c-r239-68-68-a0_3);
+            border-radius: 7px;
+            color: var(--danger);
+            font-size: 13px;
+            padding: 9px 12px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .error-msg.show { display: block; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="logo">
+            <div class="logo-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm1 14.93V18h-2v-1.07A5.002 5.002 0 0 1 7 12h2a3 3 0 0 0 6 0h2a5.002 5.002 0 0 1-4 4.93zM8 11a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm8 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+            </div>
+            <h1>{{ brand.app_name }}</h1>
+            <p>请使用账号密码登录</p>
+        </div>
+
+        <div class="error-msg" id="errMsg"></div>
+
+        <form id="loginForm">
+            <div class="field">
+                <label for="username">用户名</label>
+                <input type="text" id="username" name="username" placeholder="请输入用户名" autocomplete="username" autofocus>
+            </div>
+            <div class="field">
+                <label for="password">密码</label>
+                <input type="password" id="password" name="password" placeholder="请输入密码" autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn" id="loginBtn">登录</button>
+        </form>
+    </div>
+
+    <script>
+        const nextUrl = {{ next_url | tojson }};
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            const errMsg = document.getElementById('errMsg');
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+
+            if (!username || !password) {
+                showError('请填写用户名和密码');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '登录中...';
+            errMsg.classList.remove('show');
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    window.location.href = nextUrl || '/';
+                } else {
+                    showError(data.error?.message || '登录失败');
+                }
+            } catch (err) {
+                showError('网络错误，请稍后重试');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '登录';
+            }
+        });
+
+        function showError(msg) {
+            const el = document.getElementById('errMsg');
+            el.textContent = msg;
+            el.classList.add('show');
+        }
+    </script>
+</body>
+</html>

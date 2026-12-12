@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="/static/js/theme.js"></script>
+    <title>系统设置 - {{ brand.app_name }}</title>
+    <style>
+        :root {
+            --s-bg: #09090b;
+            --s-surface: #18181b;
+            --s-surface-2: #1f1f23;
+            --s-border: #27272a;
+            --s-text: #fafafa;
+            --s-muted: #a1a1aa;
+            --s-dim: #71717a;
+            --s-accent: #818cf8;
+            --s-accent-bg: rgba(129, 140, 248, 0.12);
+        }
+        :root[data-theme="light"] {
+            --s-bg: #f5f5f7;
+            --s-surface: #ffffff;
+            --s-surface-2: #f4f4f6;
+            --s-border: #e4e4e7;
+            --s-text: #1f2430;
+            --s-muted: #5b6170;
+            --s-dim: #7a7f8c;
+            --s-accent: #4f46e5;
+            --s-accent-bg: rgba(79, 70, 229, 0.08);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--s-bg);
+            color: var(--s-text);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 32px;
+            border-bottom: 1px solid var(--s-border);
+            background: var(--s-surface);
+        }
+        .back { color: var(--s-muted); text-decoration: none; font-size: 13px; }
+        .back:hover { color: var(--s-text); }
+        .user { color: var(--s-dim); font-size: 13px; }
+        main {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 40px 24px 64px;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+        h1 { font-size: 22px; font-weight: 600; }
+        .lead { color: var(--s-muted); margin-top: 4px; }
+        section {
+            background: var(--s-surface);
+            border: 1px solid var(--s-border);
+            border-radius: 12px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        h2 { font-size: 15px; font-weight: 600; }
+        .hint { color: var(--s-dim); font-size: 13px; }
+        .theme-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .theme-option {
+            border: 1px solid var(--s-border);
+            border-radius: 10px;
+            padding: 12px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: var(--s-surface);
+            transition: border-color .15s, background .15s;
+        }
+        .theme-option:hover { border-color: var(--s-dim); }
+        .theme-option input { position: absolute; opacity: 0; pointer-events: none; }
+        .theme-option:has(input:checked) { border-color: var(--s-accent); background: var(--s-accent-bg); }
+        .theme-option:has(input:focus-visible) { outline: 2px solid var(--s-accent); outline-offset: 2px; }
+        .preview {
+            height: 64px;
+            border-radius: 6px;
+            border: 1px solid var(--s-border);
+            display: flex;
+            overflow: hidden;
+        }
+        .preview span { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+        .preview i { display: block; height: 6px; border-radius: 3px; }
+        .pv-light { background: #f5f5f7; }
+        .pv-light i { background: #d4d4d8; }
+        .pv-light i:first-child { background: #4f46e5; width: 60%; }
+        .pv-dark { background: #18181b; }
+        .pv-dark i { background: #3f3f46; }
+        .pv-dark i:first-child { background: #818cf8; width: 60%; }
+        .opt-label { font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+        .opt-sub { color: var(--s-dim); font-size: 12px; font-weight: 400; }
+        .status { min-height: 20px; font-size: 13px; color: var(--s-dim); }
+        .entry-list { display: flex; flex-direction: column; gap: 10px; }
+        .entry {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 14px 16px;
+            border: 1px solid var(--s-border);
+            border-radius: 10px;
+            background: var(--s-surface-2);
+            color: var(--s-text);
+            text-decoration: none;
+            transition: border-color .15s;
+        }
+        .entry:hover { border-color: var(--s-accent); }
+        .entry-title { font-weight: 500; }
+        .entry-desc { color: var(--s-dim); font-size: 13px; }
+        .entry-arrow { color: var(--s-dim); }
+        .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+        .field label { font-size: 13px; font-weight: 500; }
+        .field .sub { color: var(--s-dim); font-size: 12px; }
+        .input, .select {
+            width: 100%;
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--s-border);
+            background: var(--s-surface-2);
+            color: var(--s-text);
+            font: inherit;
+        }
+        .input:focus-visible, .select:focus-visible { outline: 2px solid var(--s-accent); outline-offset: 1px; }
+        .input[readonly] { color: var(--s-dim); cursor: not-allowed; }
+        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .form-grid .full { grid-column: 1 / -1; }
+        .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--s-border);
+            background: var(--s-surface-2);
+            color: var(--s-text);
+            font: inherit;
+            cursor: pointer;
+            transition: border-color .15s, background .15s;
+        }
+        .btn:hover { border-color: var(--s-dim); }
+        .btn:focus-visible { outline: 2px solid var(--s-accent); outline-offset: 2px; }
+        .btn:disabled { opacity: .6; cursor: not-allowed; }
+        .btn-primary { background: var(--s-accent); border-color: var(--s-accent); color: #fff; }
+        .btn-primary:hover { border-color: var(--s-accent); filter: brightness(1.08); }
+        .btn-sm { padding: 5px 10px; font-size: 13px; }
+        .btn-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+        .btn-danger:hover { border-color: #dc2626; filter: brightness(1.08); }
+        .orphan-tool {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 14px 16px;
+            border: 1px solid var(--s-border);
+            border-radius: 10px;
+            background: var(--s-surface-2);
+        }
+        .orphan-table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--s-border); border-radius: 8px; }
+        .orphan-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .orphan-table th, .orphan-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--s-border); white-space: nowrap; }
+        .orphan-table th { position: sticky; top: 0; background: var(--s-surface); color: var(--s-muted); font-weight: 500; }
+        .orphan-table td.wrap { white-space: normal; word-break: break-all; }
+        .orphan-table input[type="checkbox"] { accent-color: var(--s-accent); }
+        .logo-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .logo-preview {
+            width: 64px;
+            height: 64px;
+            border-radius: 12px;
+            border: 1px dashed var(--s-border);
+            background: var(--s-surface-2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: var(--s-dim);
+            font-size: 12px;
+            flex: none;
+        }
+        .logo-preview img { width: 100%; height: 100%; object-fit: contain; }
+        .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .entity-list { display: flex; flex-direction: column; gap: 10px; }
+        .entity {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 14px 16px;
+            border: 1px solid var(--s-border);
+            border-radius: 10px;
+            background: var(--s-surface-2);
+        }
+        .entity.is-off { opacity: .6; }
+        .entity-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+        .sw-blue { background: #2563eb; }
+        .sw-emerald { background: #059669; }
+        .sw-violet { background: #7c3aed; }
+        .sw-amber { background: #d97706; }
+        .entity-name { font-weight: 500; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .entity-full { color: var(--s-dim); font-size: 13px; overflow-wrap: anywhere; }
+        .tag {
+            font-size: 11px;
+            padding: 1px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--s-border);
+            color: var(--s-muted);
+            font-weight: 400;
+        }
+        .entity-actions { display: flex; gap: 8px; flex: none; }
+        .theme-picker { display: flex; gap: 10px; flex-wrap: wrap; }
+        .theme-picker label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            border: 1px solid var(--s-border);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 400;
+        }
+        .theme-picker input { position: absolute; opacity: 0; pointer-events: none; }
+        .theme-picker label:has(input:checked) { border-color: var(--s-accent); background: var(--s-accent-bg); }
+        .theme-picker label:has(input:focus-visible) { outline: 2px solid var(--s-accent); outline-offset: 2px; }
+        .entity-form {
+            display: none;
+            padding: 16px;
+            border: 1px solid var(--s-accent);
+            border-radius: 10px;
+            background: var(--s-surface-2);
+            flex-direction: column;
+            gap: 16px;
+        }
+        .entity-form.open { display: flex; }
+        .form-title { font-weight: 600; }
+        .currency-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .currency-chips .tag { font-size: 12px; padding: 3px 10px; }
+        .currency-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+        .currency-form .field { flex: 1 1 140px; min-width: 120px; }
+        .currency-form .btn { flex: none; white-space: nowrap; }
+        .msg { min-height: 20px; font-size: 13px; color: var(--s-dim); }
+        .msg.err { color: #ef4444; }
+        .msg.ok { color: #22c55e; }
+        .backup-status { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--s-dim); }
+        .backup-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        .backup-table-wrap { overflow-x: auto; }
+        .backup-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .backup-table th, .backup-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--s-border); white-space: nowrap; }
+        .backup-table th { color: var(--s-dim); font-weight: 500; }
+        .backup-table td.actions { display: flex; gap: 8px; }
+        @media (max-width: 600px) {
+            header { padding: 14px 16px; }
+            .theme-options { grid-template-columns: 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+            .entity { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a class="back" href="/">&larr; 返回系统</a>
+        <span class="user">{{ username }}</span>
+    </header>
+
+    <main>
+        <div>
+            <h1>系统设置</h1>
+            <p class="lead">外观偏好按账号保存，换电脑登录后依然生效。</p>
+        </div>
+
+        <section aria-labelledby="appearance-title">
+            <div>
+                <h2 id="appearance-title">外观</h2>
+                <p class="hint">目前浅色模式已覆盖仪表板、汇总表、项目画布、登录、用户管理、备份与恢复页面，其余页面暂时保持深色。</p>
+            </div>
+            <div class="theme-options" role="radiogroup" aria-label="主题">
+                <label class="theme-option">
+                    <input type="radio" name="theme" value="system" {% if theme_pref == 'system' %}checked{% endif %}>
+                    <div class="preview" aria-hidden="true">
+                        <span class="pv-light"><i></i><i></i></span>
+                        <span class="pv-dark"><i></i><i></i></span>
+                    </div>
+                    <div class="opt-label">跟随系统 <span class="opt-sub" id="systemNow"></span></div>
+                </label>
+                <label class="theme-option">
+                    <input type="radio" name="theme" value="light" {% if theme_pref == 'light' %}checked{% endif %}>
+                    <div class="preview pv-light" aria-hidden="true"><span><i></i><i></i></span></div>
+                    <div class="opt-label">浅色</div>
+                </label>
+                <label class="theme-option">
+                    <input type="radio" name="theme" value="dark" {% if theme_pref == 'dark' %}checked{% endif %}>
+                    <div class="preview pv-dark" aria-hidden="true"><span><i></i><i></i></span></div>
+                    <div class="opt-label">深色</div>
+                </label>
+            </div>
+            <p class="status" id="themeStatus" role="status" aria-live="polite"></p>
+        </section>
+
+        {% if role == 'admin' %}
+        <section aria-labelledby="brand-title">
+            <div>
+                <h2 id="brand-title">品牌信息</h2>
+                <p class="hint">软件名称、副标题与 Logo 会显示在导入中心页头、浏览器标题以及登录页。</p>
+            </div>
+            <form id="brandForm" class="form-grid" novalidate>
+                <div class="field">
+                    <label for="brandName">软件名称</label>
+                    <input class="input" id="brandName" name="app_name" maxlength="30" required value="{{ brand.app_name }}">
+                    <span class="sub">必填，最多 30 个字符</span>
+                </div>
+                <div class="field">
+                    <label for="brandSubtitle">软件副标题</label>
+                    <input class="input" id="brandSubtitle" name="app_subtitle" maxlength="80" value="{{ brand.app_subtitle }}">
+                    <span class="sub">选填，最多 80 个字符</span>
+                </div>
+                <div class="field full">
+                    <label for="brandLogo">Logo</label>
+                    <div class="logo-row">
+                        <div class="logo-preview" id="logoPreview">
+                            {% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="当前 Logo">{% else %}未设置{% endif %}
+                        </div>
+                        <div class="field">
+                            <input type="file" id="brandLogo" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml">
+                            <span class="sub">支持 PNG / SVG / JPG，不超过 512KB</span>
+                        </div>
+                        <button type="button" class="btn btn-sm" id="resetLogoBtn" {% if not brand.logo_url %}hidden{% endif %}>移除 Logo</button>
+                    </div>
+                </div>
+                <div class="full actions">
+                    <button type="submit" class="btn btn-primary" id="brandSaveBtn">保存品牌信息</button>
+                    <span class="msg" id="brandMsg" role="status" aria-live="polite"></span>
+                </div>
+            </form>
+        </section>
+
+        <section aria-labelledby="entity-title">
+            <div class="section-head">
+                <div>
+                    <h2 id="entity-title">业务主体</h2>
+                    <p class="hint">导入中心按这里的启用主体生成数据导入卡片。识别代号创建后不可修改；主体只能停用，不能删除，以保证历史数据归属不丢失。</p>
+                </div>
+                <button type="button" class="btn btn-sm" id="addEntityBtn">新增主体</button>
+            </div>
+
+            <form id="entityForm" class="entity-form" novalidate>
+                <div class="form-title" id="entityFormTitle">新增业务主体</div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="entCode">识别代号</label>
+                        <input class="input" id="entCode" maxlength="32" placeholder="例如 hkco" autocomplete="off" spellcheck="false">
+                        <span class="sub" id="entCodeHint">小写字母开头，仅含小写字母、数字、下划线；创建后不可修改</span>
+                    </div>
+                    <div class="field">
+                        <label for="entShort">主体简称</label>
+                        <input class="input" id="entShort" maxlength="12" placeholder="例如 香港公司">
+                        <span class="sub">显示在导入卡片上，最多 12 个字符</span>
+                    </div>
+                    <div class="field full">
+                        <label for="entFull">企业法定全称</label>
+                        <input class="input" id="entFull" maxlength="60" placeholder="营业执照上的完整名称">
+                    </div>
+                    <div class="field">
+                        <label for="entCurrency">结算货币</label>
+                        <select class="select" id="entCurrency"></select>
+                    </div>
+                    <div class="field">
+                        <span class="label-like" style="font-size:13px;font-weight:500;" id="entThemeLabel">主题色</span>
+                        <div class="theme-picker" role="radiogroup" aria-labelledby="entThemeLabel" id="entThemePicker"></div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary" id="entitySaveBtn">保存</button>
+                    <button type="button" class="btn" id="entityCancelBtn">取消</button>
+                    <span class="msg" id="entityMsg" role="status" aria-live="polite"></span>
+                </div>
+            </form>
+
+            <div class="entity-list" id="entityList" aria-live="polite">
+                <p class="hint">加载中...</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="currency-title">
+            <div>
+                <h2 id="currency-title">自定义币种</h2>
+                <p class="hint">业务主体的「结算货币」、现金记录弹窗与导入识别共用此币种字典。预置币种不可修改；新增后不可删除或改符号，以保证已入库金额的显示不变。</p>
+            </div>
+            <div class="currency-chips" id="currencyList" aria-live="polite"></div>
+            <form id="currencyForm" class="currency-form" novalidate>
+                <div class="field">
+                    <label for="curCode">币种代码</label>
+                    <input class="input" id="curCode" maxlength="8" placeholder="如 JPY" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="field">
+                    <label for="curName">币种名称</label>
+                    <input class="input" id="curName" maxlength="20" placeholder="如 日元" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="curSymbol">币种符号</label>
+                    <input class="input" id="curSymbol" maxlength="8" placeholder="如 JP¥" autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-sm" id="currencySaveBtn">添加币种</button>
+            </form>
+            <span class="msg" id="currencyMsg" role="status" aria-live="polite"></span>
+        </section>
+
+        <section aria-labelledby="slotpolicy-title">
+            <div>
+                <h2 id="slotpolicy-title">卡片入槽规则</h2>
+                <p class="hint">默认关闭：允许把任一主体的银行流水、现金记录、发票卡片拖入任意项目卡槽，卡片上保留原主体标签供人工识别。开启后，卡片所属主体必须与项目所属主体一致才能入槽（已建立跨主体关联的项目，其发票同样受此限制）。</p>
+            </div>
+            <label class="entry-desc" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <input type="checkbox" id="enforceSameEntitySlot" style="accent-color:var(--s-accent);">
+                <span>强制同主体入槽（enforce_same_entity_slot）</span>
+            </label>
+            <span class="msg" id="slotPolicyMsg" role="status" aria-live="polite"></span>
+        </section>
+
+        <section aria-labelledby="ai-title" id="aiPanel">
+            <div>
+                <h2 id="ai-title">AI 智能表头识别</h2>
+                <p class="hint">导入银行流水时，若表头不在第一行或收支方向的表示方式不常见，系统会把文件前 15 行表头（长数字账号已脱敏）发送给 AI 判断列含义；金额始终由本地计算，AI 不接触数据。同一种表头只识别一次，之后直接复用缓存。关闭或未配置密钥时自动使用内置规则识别。</p>
+            </div>
+            <label class="entry-desc" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <input type="checkbox" id="aiEnabled" style="accent-color:var(--s-accent);">
+                <span>启用 AI 智能表头识别</span>
+            </label>
+            <div class="currency-form">
+                <div class="field" style="flex:2 1 260px;">
+                    <label for="aiBaseUrl">API 地址（OpenAI 兼容）</label>
+                    <input class="input" id="aiBaseUrl" maxlength="300" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="field">
+                    <label for="aiModel">模型名称</label>
+                    <input class="input" id="aiModel" maxlength="100" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+                </div>
+            </div>
+            <div class="field">
+                <label for="aiApiKey">API Key</label>
+                <input class="input" id="aiApiKey" type="password" maxlength="300" autocomplete="new-password" spellcheck="false" placeholder="未配置">
+                <span class="sub" id="aiKeyHint">密钥仅保存在服务器，页面只显示掩码；留空表示保持不变。</span>
+            </div>
+            <div class="backup-toolbar">
+                <button type="button" class="btn btn-primary btn-sm" id="aiSaveBtn">保存</button>
+                <button type="button" class="btn btn-sm" id="aiTestBtn">测试连接</button>
+                <button type="button" class="btn btn-sm" id="aiClearKeyBtn">清除密钥</button>
+                <span class="msg" id="aiMsg" role="status" aria-live="polite"></span>
+            </div>
+        </section>
+
+        <section aria-labelledby="backup-title" id="backupPanel">
+            <div>
+                <h2 id="backup-title">数据备份与恢复</h2>
+                <p class="hint">系统每天自动热备份数据库（备份时只读取生产库，不会锁表），并按保留天数自动清理旧备份。在线恢复需要输入备份文件名二次确认，恢复前会强制先备份当前数据。</p>
+            </div>
+            <div class="backup-status" id="backupStatus" aria-live="polite"></div>
+            <div class="backup-toolbar">
+                <button type="button" class="btn btn-primary btn-sm" id="backupNowBtn">立即备份</button>
+                <button type="button" class="btn btn-sm" id="backupRefreshBtn">刷新列表</button>
+                <span class="msg" id="backupMsg" role="status" aria-live="polite"></span>
+            </div>
+            <div class="backup-table-wrap" id="backupTableWrap"></div>
+        </section>
+
+        <section aria-labelledby="admin-title">
+            <div>
+                <h2 id="admin-title">管理</h2>
+                <p class="hint">仅管理员可见。</p>
+            </div>
+            <div class="entry-list">
+                <a class="entry" href="/users">
+                    <div>
+                        <div class="entry-title">用户管理</div>
+                        <div class="entry-desc">新建账号、重置密码、删除用户</div>
+                    </div>
+                    <span class="entry-arrow" aria-hidden="true">&rarr;</span>
+                </a>
+                <a class="entry" href="/backup">
+                    <div>
+                        <div class="entry-title">备份与恢复</div>
+                        <div class="entry-desc">导出数据库备份，或从备份文件恢复</div>
+                    </div>
+                    <span class="entry-arrow" aria-hidden="true">&rarr;</span>
+                </a>
+                <div class="orphan-tool" id="orphanTool">
+                    <div>
+                        <div class="entry-title">卡槽引用诊断</div>
+                        <div class="entry-desc">查找项目卡槽中指向「已被删除记录」的失效引用。先扫描预览，确认后再清理，每次清理都会写入审计日志。</div>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="btn btn-sm" id="orphanScanBtn">扫描</button>
+                        <button type="button" class="btn btn-sm btn-danger" id="orphanCleanBtn" disabled>清理选中</button>
+                        <button type="button" class="btn btn-sm" id="orphanLogBtn">查看清理日志</button>
+                        <span class="msg" id="orphanMsg" role="status" aria-live="polite"></span>
+                    </div>
+                    <div class="orphan-table-wrap" id="orphanTableWrap" hidden></div>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    <script>
+        (function () {
+            var serverPref = '{{ theme_pref }}';
+            var status = document.getElementById('themeStatus');
+            var systemNow = document.getElementById('systemNow');
+            var media = window.matchMedia('(prefers-color-scheme: light)');
+
+            function showSystemNow() {
+                systemNow.textContent = '当前：' + (media.matches ? '浅色' : '深色');
+            }
+            showSystemNow();
+            if (media.addEventListener) media.addEventListener('change', showSystemNow);
+
+            if (window.FWTheme && window.FWTheme.get() !== serverPref) {
+                localStorage.setItem('fw-theme-pref', serverPref);
+                document.documentElement.setAttribute('data-theme',
+                    serverPref === 'system' ? (media.matches ? 'light' : 'dark') : serverPref);
+            }
+
+            document.querySelectorAll('input[name="theme"]').forEach(function (input) {
+                input.addEventListener('change', function () {
+                    status.textContent = '保存中...';
+                    window.FWTheme.set(input.value)
+                        .then(function (d) {
+                            status.textContent = d && d.success ? '已保存' : '保存失败：' + ((d && d.error && d.error.message) || '未知错误');
+                        })
+                        .catch(function () { status.textContent = '保存失败，请检查网络'; });
+                });
+            });
+        })();
+    </script>
+
+    {% if role == 'admin' %}
+    <script>
+        (function () {
+            var CURRENCY_LIST = {{ currencies | tojson }};
+            function currencySymbol(code) {
+                for (var i = 0; i < CURRENCY_LIST.length; i++) {
+                    if (CURRENCY_LIST[i].code === code) return CURRENCY_LIST[i].symbol;
+                }
+                return '';
+            }
+            var THEME_NAMES = { blue: '蓝色', emerald: '翠绿', violet: '紫色', amber: '琥珀' };
+
+            function setMsg(el, text, kind) {
+                el.textContent = text || '';
+                el.className = 'msg' + (kind ? ' ' + kind : '');
+            }
+            function errText(d, fallback) {
+                return (d && d.error && d.error.message) || fallback;
+            }
+            function el(tag, className, text) {
+                var node = document.createElement(tag);
+                if (className) node.className = className;
+                if (text != null) node.textContent = text;
+                return node;
+            }
+
+            // ── 品牌信息 ─────────────────────────────────────────
+            var brandForm = document.getElementById('brandForm');
+            var logoInput = document.getElementById('brandLogo');
+            var logoPreview = document.getElementById('logoPreview');
+            var resetBtn = document.getElementById('resetLogoBtn');
+            var brandMsg = document.getElementById('brandMsg');
+            var brandSaveBtn = document.getElementById('brandSaveBtn');
+            var resetLogo = false;
+            var originalPreview = logoPreview.innerHTML;
+
+            function showPreview(src) {
+                logoPreview.textContent = '';
+                if (!src) { logoPreview.textContent = '未设置'; return; }
+                var img = document.createElement('img');
+                img.src = src;
+                img.alt = 'Logo 预览';
+                logoPreview.appendChild(img);
+            }
+
+            logoInput.addEventListener('change', function () {
+                var file = logoInput.files[0];
+                setMsg(brandMsg, '');
+                if (!file) return;
+                if (file.size > 512 * 1024) {
+                    setMsg(brandMsg, 'Logo 文件不能超过 512KB', 'err');
+                    logoInput.value = '';
+                    return;
+                }
+                resetLogo = false;
+                showPreview(URL.createObjectURL(file));
+                resetBtn.hidden = false;
+            });
+
+            resetBtn.addEventListener('click', function () {
+                resetLogo = true;
+                logoInput.value = '';
+                showPreview(null);
+                resetBtn.hidden = true;
+                setMsg(brandMsg, '已标记移除，保存后生效');
+            });
+
+            brandForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var name = document.getElementById('brandName').value.trim();
+                if (!name) { setMsg(brandMsg, '软件名称不能为空', 'err'); return; }
+                var fd = new FormData();
+                fd.append('app_name', name);
+                fd.append('app_subtitle', document.getElementById('brandSubtitle').value.trim());
+                if (logoInput.files[0]) fd.append('logo', logoInput.files[0]);
+                else if (resetLogo) fd.append('reset_logo', '1');
+
+                brandSaveBtn.disabled = true;
+                setMsg(brandMsg, '保存中...');
+                fetch('/api/config/brand', { method: 'POST', body: fd })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(brandMsg, errText(d, '保存失败'), 'err'); return; }
+                        resetLogo = false;
+                        logoInput.value = '';
+                        showPreview(d.brand.logo_url);
+                        resetBtn.hidden = !d.brand.logo_url;
+                        document.title = '系统设置 - ' + d.brand.app_name;
+                        setMsg(brandMsg, '已保存，刷新其他页面后生效', 'ok');
+                    })
+                    .catch(function () { setMsg(brandMsg, '保存失败，请检查网络', 'err'); })
+                    .then(function () { brandSaveBtn.disabled = false; });
+            });
+
+            // ── 业务主体 ─────────────────────────────────────────
+            var listEl = document.getElementById('entityList');
+            var form = document.getElementById('entityForm');
+            var formTitle = document.getElementById('entityFormTitle');
+            var codeInput = document.getElementById('entCode');
+            var codeHint = document.getElementById('entCodeHint');
+            var shortInput = document.getElementById('entShort');
+            var fullInput = document.getElementById('entFull');
+            var currencySel = document.getElementById('entCurrency');
+            var themePicker = document.getElementById('entThemePicker');
+            var entityMsg = document.getElementById('entityMsg');
+            var entitySaveBtn = document.getElementById('entitySaveBtn');
+            var editingCode = null;
+
+            function fillCurrencyOptions() {
+                var previous = currencySel.value;
+                currencySel.textContent = '';
+                CURRENCY_LIST.forEach(function (c) {
+                    var opt = document.createElement('option');
+                    opt.value = c.code;
+                    opt.textContent = c.code + ' ' + c.symbol + ' ' + c.name;
+                    currencySel.appendChild(opt);
+                });
+                if (previous) currencySel.value = previous;
+            }
+            fillCurrencyOptions();
+            Object.keys(THEME_NAMES).forEach(function (key, i) {
+                var label = document.createElement('label');
+                var input = document.createElement('input');
+                input.type = 'radio';
+                input.name = 'entTheme';
+                input.value = key;
+                if (i === 0) input.checked = true;
+                label.appendChild(input);
+                label.appendChild(el('span', 'swatch sw-' + key));
+                label.appendChild(document.createTextNode(THEME_NAMES[key]));
+                themePicker.appendChild(label);
+            });
+
+            function selectedTheme() {
+                var checked = themePicker.querySelector('input:checked');
+                return checked ? checked.value : 'blue';
+            }
+
+            function openForm(entity) {
+                editingCode = entity ? entity.code : null;
+                formTitle.textContent = entity ? '编辑业务主体：' + entity.code : '新增业务主体';
+                codeInput.value = entity ? entity.code : '';
+                codeInput.readOnly = !!entity;
+                codeHint.textContent = entity
+                    ? '识别代号不可修改，它是历史数据的归属标识'
+                    : '小写字母开头，仅含小写字母、数字、下划线；创建后不可修改';
+                shortInput.value = entity ? entity.short_name : '';
+                fullInput.value = entity ? entity.full_name : '';
+                currencySel.value = entity ? entity.currency : 'CNY';
+                var radio = themePicker.querySelector('input[value="' + (entity ? entity.theme : 'blue') + '"]');
+                if (radio) radio.checked = true;
+                setMsg(entityMsg, '');
+                form.classList.add('open');
+                (entity ? shortInput : codeInput).focus();
+            }
+
+            function closeForm() {
+                form.classList.remove('open');
+                editingCode = null;
+            }
+
+            document.getElementById('addEntityBtn').addEventListener('click', function () { openForm(null); });
+            document.getElementById('entityCancelBtn').addEventListener('click', closeForm);
+
+            function renderEntities(entities) {
+                listEl.textContent = '';
+                if (!entities.length) {
+                    listEl.appendChild(el('p', 'hint', '暂无业务主体，点击右上角「新增主体」创建。'));
+                    return;
+                }
+                entities.forEach(function (ent) {
+                    var row = el('div', 'entity' + (ent.enabled ? '' : ' is-off'));
+                    var main = el('div', 'entity-main');
+                    main.appendChild(el('span', 'swatch sw-' + ent.theme));
+                    var info = el('div');
+                    var name = el('div', 'entity-name', ent.short_name);
+                    name.appendChild(el('span', 'tag', ent.code));
+                    name.appendChild(el('span', 'tag', ent.currency + ' ' + currencySymbol(ent.currency)));
+                    if (!ent.enabled) name.appendChild(el('span', 'tag', '已停用'));
+                    if (ent.has_data) name.appendChild(el('span', 'tag', '含历史数据'));
+                    info.appendChild(name);
+                    info.appendChild(el('div', 'entity-full', ent.full_name));
+                    main.appendChild(info);
+
+                    var actions = el('div', 'entity-actions');
+                    var editBtn = el('button', 'btn btn-sm', '编辑');
+                    editBtn.type = 'button';
+                    editBtn.addEventListener('click', function () { openForm(ent); });
+                    var toggleBtn = el('button', 'btn btn-sm', ent.enabled ? '停用' : '启用');
+                    toggleBtn.type = 'button';
+                    toggleBtn.addEventListener('click', function () { toggleEntity(ent); });
+                    actions.appendChild(editBtn);
+                    actions.appendChild(toggleBtn);
+
+                    row.appendChild(main);
+                    row.appendChild(actions);
+                    listEl.appendChild(row);
+                });
+            }
+
+            function loadEntities() {
+                return fetch('/api/config/entities')
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) throw new Error(errText(d, '加载失败'));
+                        if (Array.isArray(d.currency_list) && d.currency_list.length) {
+                            CURRENCY_LIST = d.currency_list;
+                            fillCurrencyOptions();
+                            renderCurrencyChips();
+                        }
+                        renderEntities(d.data);
+                    })
+                    .catch(function (err) {
+                        listEl.textContent = '';
+                        listEl.appendChild(el('p', 'msg err', '业务主体加载失败：' + err.message));
+                    });
+            }
+
+            function toggleEntity(ent) {
+                var action = ent.enabled ? '停用' : '启用';
+                var tip = ent.enabled
+                    ? '停用「' + ent.short_name + '」后，导入中心将不再显示它，也无法再向它导入数据；已入库的历史数据不受影响。确定停用吗？'
+                    : '确定重新启用「' + ent.short_name + '」吗？';
+                if (!window.confirm(tip)) return;
+                fetch('/api/config/entities/' + encodeURIComponent(ent.code) + '/toggle', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: !ent.enabled })
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { window.alert(action + '失败：' + errText(d, '未知错误')); return; }
+                        loadEntities();
+                    })
+                    .catch(function () { window.alert(action + '失败，请检查网络'); });
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var payload = {
+                    code: codeInput.value.trim(),
+                    short_name: shortInput.value.trim(),
+                    full_name: fullInput.value.trim(),
+                    currency: currencySel.value,
+                    theme: selectedTheme()
+                };
+                if (!editingCode && !/^[a-z][a-z0-9_]{1,31}$/.test(payload.code)) {
+                    setMsg(entityMsg, '识别代号需以小写字母开头，仅含小写字母、数字、下划线，长度 2-32', 'err');
+                    return;
+                }
+                if (!payload.short_name) { setMsg(entityMsg, '主体简称不能为空', 'err'); return; }
+                if (!payload.full_name) { setMsg(entityMsg, '企业法定全称不能为空', 'err'); return; }
+
+                var url = editingCode
+                    ? '/api/config/entities/' + encodeURIComponent(editingCode)
+                    : '/api/config/entities';
+                entitySaveBtn.disabled = true;
+                setMsg(entityMsg, '保存中...');
+                fetch(url, {
+                    method: editingCode ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(entityMsg, errText(d, '保存失败'), 'err'); return; }
+                        closeForm();
+                        return loadEntities();
+                    })
+                    .catch(function () { setMsg(entityMsg, '保存失败，请检查网络', 'err'); })
+                    .then(function () { entitySaveBtn.disabled = false; });
+            });
+
+            // ── 自定义币种 ───────────────────────────────────────
+            var currencyListEl = document.getElementById('currencyList');
+            var currencyForm = document.getElementById('currencyForm');
+            var curCode = document.getElementById('curCode');
+            var curName = document.getElementById('curName');
+            var curSymbol = document.getElementById('curSymbol');
+            var currencyMsg = document.getElementById('currencyMsg');
+            var currencySaveBtn = document.getElementById('currencySaveBtn');
+
+            function renderCurrencyChips() {
+                currencyListEl.textContent = '';
+                CURRENCY_LIST.forEach(function (c) {
+                    var label = c.code + ' ' + c.symbol + ' ' + c.name + (c.builtin ? '' : '（自定义）');
+                    currencyListEl.appendChild(el('span', 'tag', label));
+                });
+            }
+            renderCurrencyChips();
+
+            currencyForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var payload = {
+                    code: curCode.value.trim().toUpperCase(),
+                    name: curName.value.trim(),
+                    symbol: curSymbol.value.trim()
+                };
+                if (!/^[A-Z][A-Z0-9]{1,7}$/.test(payload.code)) {
+                    setMsg(currencyMsg, '币种代码需为 2-8 位大写字母或数字，并以字母开头', 'err');
+                    return;
+                }
+                if (!payload.name) { setMsg(currencyMsg, '币种名称不能为空', 'err'); return; }
+                if (!payload.symbol) { setMsg(currencyMsg, '币种符号不能为空', 'err'); return; }
+
+                currencySaveBtn.disabled = true;
+                setMsg(currencyMsg, '保存中...');
+                fetch('/api/config/currencies', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(currencyMsg, errText(d, '添加失败'), 'err'); return; }
+                        CURRENCY_LIST = d.data;
+                        fillCurrencyOptions();
+                        renderCurrencyChips();
+                        currencyForm.reset();
+                        setMsg(currencyMsg, '已添加币种 ' + payload.code, 'ok');
+                    })
+                    .catch(function () { setMsg(currencyMsg, '添加失败，请检查网络', 'err'); })
+                    .then(function () { currencySaveBtn.disabled = false; });
+            });
+
+            loadEntities();
+
+            var slotPolicyBox = document.getElementById('enforceSameEntitySlot');
+            var slotPolicyMsg = document.getElementById('slotPolicyMsg');
+            if (slotPolicyBox) {
+                fetch('/api/config/slot-policy')
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) { if (d.success) slotPolicyBox.checked = !!d.enforce_same_entity_slot; })
+                    .catch(function () { setMsg(slotPolicyMsg, '读取失败，请检查网络', 'err'); });
+                slotPolicyBox.addEventListener('change', function () {
+                    var wanted = slotPolicyBox.checked;
+                    slotPolicyBox.disabled = true;
+                    setMsg(slotPolicyMsg, '保存中...');
+                    fetch('/api/config/slot-policy', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enforce_same_entity_slot: wanted })
+                    })
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) {
+                            if (!d.success) { slotPolicyBox.checked = !wanted; setMsg(slotPolicyMsg, errText(d, '保存失败'), 'err'); return; }
+                            slotPolicyBox.checked = !!d.enforce_same_entity_slot;
+                            setMsg(slotPolicyMsg, d.enforce_same_entity_slot ? '已开启：卡片必须与项目同主体才能入槽' : '已关闭：允许跨主体卡片入槽', 'ok');
+                        })
+                        .catch(function () { slotPolicyBox.checked = !wanted; setMsg(slotPolicyMsg, '保存失败，请检查网络', 'err'); })
+                        .then(function () { slotPolicyBox.disabled = false; });
+                });
+            }
+        })();
+    </script>
+    <script>
+        (function () {
+            var panel = document.getElementById('aiPanel');
+            if (!panel) return;
+            var enabledBox = document.getElementById('aiEnabled');
+            var baseUrl = document.getElementById('aiBaseUrl');
+            var model = document.getElementById('aiModel');
+            var apiKey = document.getElementById('aiApiKey');
+            var keyHint = document.getElementById('aiKeyHint');
+            var saveBtn = document.getElementById('aiSaveBtn');
+            var testBtn = document.getElementById('aiTestBtn');
+            var clearBtn = document.getElementById('aiClearKeyBtn');
+            var msg = document.getElementById('aiMsg');
+
+            function setMsg(text, kind) {
+                msg.textContent = text || '';
+                msg.className = 'msg' + (kind ? ' ' + kind : '');
+            }
+            function errText(d, fallback) {
+                return (d && d.error && d.error.message) || (d && d.message) || fallback;
+            }
+            function fill(d) {
+                enabledBox.checked = !!d.enabled;
+                baseUrl.value = d.base_url || '';
+                model.value = d.model || '';
+                apiKey.value = '';
+                apiKey.placeholder = d.has_api_key ? d.api_key_masked : '未配置';
+                keyHint.textContent = d.has_api_key
+                    ? '当前密钥：' + d.api_key_masked + '（留空表示保持不变）'
+                    : '尚未配置密钥，此时将使用内置规则识别。';
+                clearBtn.disabled = !d.has_api_key;
+            }
+            function payload(extra) {
+                var body = { enabled: enabledBox.checked, base_url: baseUrl.value, model: model.value, api_key: apiKey.value };
+                for (var k in extra) body[k] = extra[k];
+                return JSON.stringify(body);
+            }
+            function save(extra, okText) {
+                saveBtn.disabled = true;
+                setMsg('保存中...');
+                return fetch('/api/config/ai', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload(extra || {}) })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(errText(d, '保存失败'), 'err'); return false; }
+                        fill(d.data);
+                        setMsg(okText || '已保存', 'ok');
+                        return true;
+                    })
+                    .catch(function () { setMsg('保存失败，请检查网络', 'err'); return false; })
+                    .then(function (ok) { saveBtn.disabled = false; return ok; });
+            }
+
+            fetch('/api/config/ai')
+                .then(function (r) { return r.json(); })
+                .then(function (d) { if (d.success) fill(d.data); else setMsg(errText(d, '读取失败'), 'err'); })
+                .catch(function () { setMsg('读取失败，请检查网络', 'err'); });
+
+            saveBtn.addEventListener('click', function () { save({}); });
+            clearBtn.addEventListener('click', function () {
+                if (!window.confirm('确定清除已保存的 API Key？清除后将使用内置规则识别。')) return;
+                save({ clear_api_key: true }, '密钥已清除');
+            });
+            testBtn.addEventListener('click', function () {
+                testBtn.disabled = true;
+                setMsg('正在保存并测试连接...');
+                save({}, '').then(function (ok) {
+                    if (!ok) { testBtn.disabled = false; return; }
+                    setMsg('正在测试连接...');
+                    fetch('/api/config/ai/test', { method: 'POST' })
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) { setMsg(errText(d, d.success ? '连接成功' : '连接失败'), d.success ? 'ok' : 'err'); })
+                        .catch(function () { setMsg('测试失败，请检查网络', 'err'); })
+                        .then(function () { testBtn.disabled = false; });
+                });
+            });
+        })();
+    </script>
+    <script>
+        (function () {
+            var panel = document.getElementById('backupPanel');
+            if (!panel) return;
+            var statusBox = document.getElementById('backupStatus');
+            var wrap = document.getElementById('backupTableWrap');
+            var nowBtn = document.getElementById('backupNowBtn');
+            var refreshBtn = document.getElementById('backupRefreshBtn');
+            var msg = document.getElementById('backupMsg');
+            var KIND_LABEL = { auto: '自动', manual: '手动', prerestore: '恢复前' };
+
+            function setMsg(text, kind) {
+                msg.textContent = text || '';
+                msg.className = 'msg' + (kind ? ' ' + kind : '');
+            }
+            function errText(d, fallback) {
+                return (d && d.error && (d.error.message || d.error)) || (d && d.message) || fallback;
+            }
+            function humanSize(n) {
+                var units = ['B', 'KB', 'MB', 'GB'];
+                var i = 0;
+                while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+                return (i === 0 ? n : n.toFixed(1)) + ' ' + units[i];
+            }
+            function cell(tag, text) {
+                var c = document.createElement(tag);
+                c.textContent = text == null ? '' : String(text);
+                return c;
+            }
+            function renderStatus(st) {
+                statusBox.textContent = '';
+                var parts = [];
+                parts.push(st.enabled ? ('自动备份：每天 ' + st.time + '，保留 ' + st.keep_days + ' 天') : '自动备份：已关闭（config.yaml 中 backup.enabled）');
+                if (st.next_run) parts.push('下次执行：' + st.next_run);
+                if (st.last && st.last.time) {
+                    parts.push('最近一次自动备份：' + st.last.time + (st.last.ok ? ' 成功' : ' 失败 ' + (st.last.error || '')));
+                }
+                parts.push('备份目录：' + st.dir);
+                parts.forEach(function (t) { statusBox.appendChild(cell('span', t)); });
+            }
+            function renderTable(items) {
+                wrap.textContent = '';
+                if (!items.length) { wrap.appendChild(cell('p', '暂无备份文件，可点击「立即备份」生成第一份。')).className = 'hint'; return; }
+                var table = document.createElement('table');
+                table.className = 'backup-table';
+                var head = document.createElement('tr');
+                ['备份文件', '类型', '大小', '生成时间', '操作'].forEach(function (h) { head.appendChild(cell('th', h)); });
+                var thead = document.createElement('thead');
+                thead.appendChild(head);
+                table.appendChild(thead);
+                var tbody = document.createElement('tbody');
+                items.forEach(function (it) {
+                    var tr = document.createElement('tr');
+                    tr.appendChild(cell('td', it.name));
+                    tr.appendChild(cell('td', KIND_LABEL[it.kind] || it.kind));
+                    tr.appendChild(cell('td', humanSize(it.size)));
+                    tr.appendChild(cell('td', it.created_at));
+                    var ops = document.createElement('td');
+                    ops.className = 'actions';
+                    var dl = document.createElement('a');
+                    dl.className = 'btn btn-sm';
+                    dl.textContent = '下载';
+                    dl.href = '/api/backup/snapshots/' + encodeURIComponent(it.name) + '/download';
+                    ops.appendChild(dl);
+                    var rs = document.createElement('button');
+                    rs.type = 'button';
+                    rs.className = 'btn btn-sm btn-danger';
+                    rs.textContent = '恢复';
+                    rs.addEventListener('click', function () { restore(it.name); });
+                    ops.appendChild(rs);
+                    tr.appendChild(ops);
+                    tbody.appendChild(tr);
+                });
+                table.appendChild(tbody);
+                wrap.appendChild(table);
+            }
+            function load() {
+                return fetch('/api/backup/snapshots')
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(errText(d, '读取备份列表失败'), 'err'); return; }
+                        renderStatus(d.data.status);
+                        renderTable(d.data.items);
+                    })
+                    .catch(function () { setMsg('读取备份列表失败，请检查网络', 'err'); });
+            }
+            function restore(name) {
+                var typed = window.prompt('恢复会用该备份覆盖当前全部数据（恢复前会自动备份当前数据）。\n请输入备份文件名以确认：\n' + name);
+                if (typed === null) return;
+                if (typed.trim() !== name) { setMsg('文件名不一致，已取消恢复', 'err'); return; }
+                setMsg('恢复中，请勿关闭页面...');
+                fetch('/api/backup/snapshots/' + encodeURIComponent(name) + '/restore', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ confirm_name: name })
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(errText(d, '恢复失败'), 'err'); return; }
+                        setMsg(d.message || '恢复完成，请刷新页面', 'ok');
+                        load();
+                    })
+                    .catch(function () { setMsg('恢复失败，请检查网络', 'err'); });
+            }
+            nowBtn.addEventListener('click', function () {
+                nowBtn.disabled = true;
+                setMsg('备份中...');
+                fetch('/api/backup/snapshots', { method: 'POST' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(errText(d, '备份失败'), 'err'); return; }
+                        setMsg('已生成 ' + d.data.name, 'ok');
+                        load();
+                    })
+                    .catch(function () { setMsg('备份失败，请检查网络', 'err'); })
+                    .then(function () { nowBtn.disabled = false; });
+            });
+            refreshBtn.addEventListener('click', function () { setMsg(''); load(); });
+            load();
+        })();
+    </script>
+    <script>
+        (function () {
+            var scanBtn = document.getElementById('orphanScanBtn');
+            var cleanBtn = document.getElementById('orphanCleanBtn');
+            var logBtn = document.getElementById('orphanLogBtn');
+            var msg = document.getElementById('orphanMsg');
+            var wrap = document.getElementById('orphanTableWrap');
+            var currentItems = [];
+
+            function setMsg(text, kind) {
+                msg.textContent = text || '';
+                msg.className = 'msg' + (kind ? ' ' + kind : '');
+            }
+            function errText(d, fallback) {
+                return (d && d.error && d.error.message) || (d && d.message) || fallback;
+            }
+            function cell(tag, text, cls) {
+                var c = document.createElement(tag);
+                c.textContent = text == null ? '' : String(text);
+                if (cls) c.className = cls;
+                return c;
+            }
+            function buildTable(headers, rows) {
+                var table = document.createElement('table');
+                table.className = 'orphan-table';
+                var thead = document.createElement('thead');
+                var hr = document.createElement('tr');
+                headers.forEach(function (h) {
+                    if (h && h.node) { var th = document.createElement('th'); th.appendChild(h.node); hr.appendChild(th); }
+                    else hr.appendChild(cell('th', h));
+                });
+                thead.appendChild(hr);
+                table.appendChild(thead);
+                var tbody = document.createElement('tbody');
+                rows.forEach(function (r) { tbody.appendChild(r); });
+                table.appendChild(tbody);
+                return table;
+            }
+            function selectedItems() {
+                var boxes = wrap.querySelectorAll('input.orphan-row:checked');
+                return Array.prototype.map.call(boxes, function (b) { return currentItems[parseInt(b.value, 10)]; });
+            }
+            function refreshCleanBtn() {
+                var n = selectedItems().length;
+                cleanBtn.disabled = n === 0;
+                cleanBtn.textContent = n ? '清理选中 (' + n + ')' : '清理选中';
+            }
+
+            function renderItems(items) {
+                currentItems = items;
+                wrap.textContent = '';
+                if (!items.length) { wrap.hidden = true; return; }
+
+                var all = document.createElement('input');
+                all.type = 'checkbox';
+                all.checked = true;
+                all.setAttribute('aria-label', '全选');
+                all.addEventListener('change', function () {
+                    wrap.querySelectorAll('input.orphan-row').forEach(function (b) { b.checked = all.checked; });
+                    refreshCleanBtn();
+                });
+
+                var rows = items.map(function (it, i) {
+                    var tr = document.createElement('tr');
+                    var td = document.createElement('td');
+                    var cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.className = 'orphan-row';
+                    cb.value = i;
+                    cb.checked = true;
+                    cb.addEventListener('change', refreshCleanBtn);
+                    td.appendChild(cb);
+                    tr.appendChild(td);
+                    tr.appendChild(cell('td', it.project_name || ('#' + it.project_id), 'wrap'));
+                    tr.appendChild(cell('td', it.slot_label));
+                    tr.appendChild(cell('td', it.entry));
+                    return tr;
+                });
+                wrap.appendChild(buildTable([{ node: all }, '项目', '卡槽', '失效引用'], rows));
+                wrap.hidden = false;
+                refreshCleanBtn();
+            }
+
+            scanBtn.addEventListener('click', function () {
+                scanBtn.disabled = true;
+                setMsg('扫描中...');
+                fetch('/api/projects/orphan_refs')
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(errText(d, '扫描失败'), 'err'); return; }
+                        var data = d.data;
+                        renderItems(data.items);
+                        setMsg(data.total
+                            ? '共扫描 ' + data.scanned_projects + ' 个项目，发现 ' + data.total + ' 条失效引用（涉及 ' + data.affected_projects + ' 个项目），勾选后可清理'
+                            : '共扫描 ' + data.scanned_projects + ' 个项目，未发现失效引用', data.total ? '' : 'ok');
+                    })
+                    .catch(function () { setMsg('扫描失败，请检查网络', 'err'); })
+                    .then(function () { scanBtn.disabled = false; });
+            });
+
+            cleanBtn.addEventListener('click', function () {
+                var items = selectedItems();
+                if (!items.length) return;
+                if (!confirm('确认清理选中的 ' + items.length + ' 条失效引用？\n清理会从项目卡槽中移除这些引用并重算完成度，操作将记录审计日志。')) return;
+                cleanBtn.disabled = true;
+                setMsg('清理中...');
+                fetch('/api/projects/orphan_refs/clean', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ items: items.map(function (it) {
+                        return { project_id: it.project_id, slot_name: it.slot_name, entry: it.entry };
+                    }) })
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(errText(d, '清理失败'), 'err'); refreshCleanBtn(); return; }
+                        setMsg(d.message || '清理完成', 'ok');
+                        wrap.textContent = '';
+                        wrap.hidden = true;
+                        currentItems = [];
+                        cleanBtn.textContent = '清理选中';
+                    })
+                    .catch(function () { setMsg('清理失败，请检查网络', 'err'); refreshCleanBtn(); });
+            });
+
+            logBtn.addEventListener('click', function () {
+                logBtn.disabled = true;
+                setMsg('加载日志...');
+                fetch('/api/projects/orphan_refs/log')
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.success) { setMsg(errText(d, '加载日志失败'), 'err'); return; }
+                        currentItems = [];
+                        refreshCleanBtn();
+                        wrap.textContent = '';
+                        if (!d.data.length) { wrap.hidden = true; setMsg('暂无清理日志'); return; }
+                        var rows = d.data.map(function (l) {
+                            var tr = document.createElement('tr');
+                            tr.appendChild(cell('td', l.created_at));
+                            tr.appendChild(cell('td', l.operator));
+                            tr.appendChild(cell('td', l.project_name || ('#' + l.project_id), 'wrap'));
+                            tr.appendChild(cell('td', l.slot_label));
+                            tr.appendChild(cell('td', l.entry));
+                            tr.appendChild(cell('td', l.source === 'canvas' ? '画布' : '设置页'));
+                            return tr;
+                        });
+                        wrap.appendChild(buildTable(['时间', '操作人', '项目', '卡槽', '移除的引用', '来源'], rows));
+                        wrap.hidden = false;
+                        setMsg('最近 ' + d.data.length + ' 条清理记录');
+                    })
+                    .catch(function () { setMsg('加载日志失败，请检查网络', 'err'); })
+                    .then(function () { logBtn.disabled = false; });
+            });
+        })();
+    </script>
+    {% endif %}
+</body>
+</html>

@@ -1,0 +1,25 @@
+/* 业务主体主题色：元素加上 ent-<theme> 类后，读取 --ent-rgb / --ent-fg 即可随主体配置变色 */
+.ent-blue    { --ent-rgb: 56 189 248;  --ent-fg: #38bdf8; }
+.ent-emerald { --ent-rgb: 52 211 153;  --ent-fg: #34d399; }
+.ent-violet  { --ent-rgb: 167 139 250; --ent-fg: #a78bfa; }
+.ent-amber   { --ent-rgb: 251 146 60;  --ent-fg: #fb923c; }
+
+html[data-theme="light"] .ent-blue    { --ent-fg: #0369a1; }
+html[data-theme="light"] .ent-emerald { --ent-fg: #047857; }
+html[data-theme="light"] .ent-violet  { --ent-fg: #6d28d9; }
+html[data-theme="light"] .ent-amber   { --ent-fg: #b45309; }
+
+/* 主体标签（表格行、列表项里的小徽章） */
+.ent-tag {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    line-height: 1.4;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    background: rgb(var(--ent-rgb, 113 113 122) / 0.1);
+    border: 1px solid rgb(var(--ent-rgb, 113 113 122) / 0.22);
+    color: var(--ent-fg, #71717a);
+}

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <script src="/static/js/theme.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据备份与恢复 — 谦泽财务</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        var(--c-0d0f17);
+    --surface:   var(--c-141720);
+    --surface2:  var(--c-1a1e2e);
+    --border:    var(--c-252a3a);
+    --text:      var(--c-d4dae8);
+    --text-muted:var(--c-6b7280);
+    --primary:   var(--c-4f8ef7);
+    --primary-d: var(--c-3a72d8);
+    --success:   var(--c-22c55e);
+    --danger:    var(--c-ef4444);
+    --warn:      var(--c-f59e0b);
+    --radius:    10px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── 顶栏 ── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 56px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .topbar-back {
+    display: flex; align-items: center; gap: 6px;
+    color: var(--text-muted); text-decoration: none; font-size: 13px;
+    padding: 5px 10px; border-radius: 6px;
+    transition: background .15s;
+  }
+  .topbar-back:hover { background: var(--surface2); color: var(--text); }
+  .topbar-title { font-size: 15px; font-weight: 600; color: var(--text); }
+
+  /* ── 主体 ── */
+  .main { max-width: 860px; margin: 0 auto; padding: 36px 24px 60px; }
+
+  .page-head { margin-bottom: 32px; }
+  .page-head h1 { font-size: 22px; font-weight: 700; color: var(--text); }
+  .page-head p  { margin-top: 6px; color: var(--text-muted); line-height: 1.6; }
+
+  /* ── 卡片 ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 15px; font-weight: 600;
+    color: var(--text); margin-bottom: 6px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-desc { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin-bottom: 20px; }
+
+  /* ── 数据库信息 ── */
+  .db-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .stat-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+  .stat-value { font-size: 20px; font-weight: 700; color: var(--text); }
+
+  /* 表列表 */
+  .table-list {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .table-list-header {
+    display: grid; grid-template-columns: 1fr 80px;
+    padding: 8px 14px; font-size: 11px;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-row {
+    display: grid; grid-template-columns: 1fr 80px;
+    padding: 8px 14px; font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    transition: background .1s;
+  }
+  .table-row:last-child { border-bottom: none; }
+  .table-row:hover { background: var(--c-r255-255-255-a0_03); }
+  .table-name { color: var(--text); }
+  .table-rows { color: var(--text-muted); text-align: right; }
+
+  /* ── 按钮 ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 10px 20px; border-radius: 7px; font-size: 13px;
+    font-weight: 500; cursor: pointer; border: none;
+    transition: all .15s; text-decoration: none;
+  }
+  .btn-primary { background: var(--primary); color: var(--c-fff); }
+  .btn-primary:hover { background: var(--primary-d); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-danger  { background: var(--c-r239-68-68-a0_12); color: var(--danger); border: 1px solid var(--c-r239-68-68-a0_25); }
+  .btn-danger:hover { background: var(--c-r239-68-68-a0_22); }
+  .btn-outline { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--surface2); color: var(--text); }
+
+  .btn-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  /* ── 上传区 ── */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 36px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    margin-bottom: 16px;
+    position: relative;
+  }
+  .drop-zone.drag-over { border-color: var(--primary); background: var(--c-r79-142-247-a0_06); }
+  .drop-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon { font-size: 32px; margin-bottom: 10px; }
+  .drop-text { color: var(--text-muted); font-size: 13px; line-height: 1.6; }
+  .drop-text span { color: var(--primary); }
+  .drop-filename { margin-top: 8px; font-size: 13px; color: var(--text); font-weight: 500; }
+
+  /* ── 提示框 ── */
+  .alert {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 14px; border-radius: 8px; font-size: 13px;
+    line-height: 1.5; margin-bottom: 16px;
+  }
+  .alert-warn { background: var(--c-r245-158-11-a0_1); border: 1px solid var(--c-r245-158-11-a0_25); color: var(--c-fbbf24); }
+  .alert-success { background: var(--c-r34-197-94-a0_1); border: 1px solid var(--c-r34-197-94-a0_25); color: var(--c-4ade80); }
+  .alert-error { background: var(--c-r239-68-68-a0_1); border: 1px solid var(--c-r239-68-68-a0_25); color: var(--c-f87171); }
+  .alert-info { background: var(--c-r79-142-247-a0_1); border: 1px solid var(--c-r79-142-247-a0_25); color: var(--c-7cb3ff); }
+
+  /* ── 进度 ── */
+  .progress-wrap { margin: 14px 0; display: none; }
+  .progress-bar-bg {
+    background: var(--surface2); border-radius: 99px; height: 6px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; border-radius: 99px;
+    background: var(--primary); width: 0%; transition: width .3s;
+  }
+  .progress-label { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+  /* ── 确认覆盖弹窗 ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: var(--c-r0-0-0-a0_65); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 28px; width: 380px; max-width: 90vw;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
+  .modal-body  { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin-bottom: 22px; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* ── toast ── */
+  #toast {
+    position: fixed; bottom: 28px; right: 28px; z-index: 999;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 12px 18px; border-radius: 8px;
+    font-size: 13px; display: none; max-width: 320px;
+    box-shadow: 0 8px 24px var(--c-r0-0-0-a0_4);
+  }
+
+  .spinner {
+    width: 16px; height: 16px; border: 2px solid var(--c-r255-255-255-a0_3);
+    border-top-color: var(--c-fff); border-radius: 50%; animation: spin .6s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="topbar-back" href="/settings">&#8592; 返回系统设置</a>
+    <span class="topbar-title">数据备份与恢复</span>
+  </div>
+  <span style="font-size:12px;color:var(--text-muted);" id="usernameLabel"></span>
+</header>
+
+<!-- 主体 -->
+<main class="main">
+  <div class="page-head">
+    <h1>数据备份与恢复</h1>
+    <p>将数据库结构与所有数据打包为 SQL 文件下载；或上传已有备份文件在新环境中一键恢复。</p>
+  </div>
+
+  <!-- 数据库当前状态 -->
+  <div class="card">
+    <div class="card-title">当前数据库状态</div>
+    <div class="card-desc">实时统计当前数据库的文件大小、数据表数量及各表记录数。</div>
+    <div class="db-stats">
+      <div class="stat-item">
+        <div class="stat-label">文件大小</div>
+        <div class="stat-value" id="statSize">—</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">数据表数</div>
+        <div class="stat-value" id="statTables">—</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">总记录数</div>
+        <div class="stat-value" id="statRows">—</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">最后修改</div>
+        <div class="stat-value" style="font-size:13px;" id="statMtime">—</div>
+      </div>
+    </div>
+    <div class="table-list" id="tableList" style="display:none;">
+      <div class="table-list-header"><span>数据表</span><span style="text-align:right;">记录数</span></div>
+      <div id="tableRows"></div>
+    </div>
+    <div style="margin-top:14px;">
+      <button class="btn btn-outline" onclick="loadInfo()" id="refreshBtn">刷新状态</button>
+    </div>
+  </div>
+
+  <!-- 导出 -->
+  <div class="card">
+    <div class="card-title">导出备份</div>
+    <div class="card-desc">
+      将当前数据库的全部表结构与数据导出为 <code style="color:var(--primary);background:var(--surface2);padding:1px 5px;border-radius:3px;">.sql</code> 文件。
+      可在新环境中直接导入还原，文件名包含导出时间戳方便版本管理。
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="doExport()" id="exportBtn">
+        导出数据库备份
+      </button>
+    </div>
+    <div id="exportMsg" style="margin-top:12px;"></div>
+  </div>
+
+  <!-- 导入 -->
+  <div class="card">
+    <div class="card-title">导入恢复</div>
+    <div class="card-desc">
+      上传之前导出的 <code style="color:var(--primary);background:var(--surface2);padding:1px 5px;border-radius:3px;">.sql</code> 备份文件，系统将替换当前数据库并完整还原所有数据。
+    </div>
+
+    <div class="alert alert-warn">
+      <span>&#9888;</span>
+      <span>导入操作将<strong>覆盖当前所有数据</strong>，系统会自动创建 .bak 备份，导入失败时自动回滚。请确认文件来源可信后再操作。</span>
+    </div>
+
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="sqlFile" accept=".sql" onchange="onFileSelect(this)">
+      <div class="drop-icon">&#128196;</div>
+      <div class="drop-text">拖拽 <span>.sql 文件</span> 到此处，或点击选择文件</div>
+      <div class="drop-filename" id="dropFilename"></div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar"></div></div>
+      <div class="progress-label" id="progressLabel">正在上传...</div>
+    </div>
+
+    <div id="importMsg" style="margin-bottom:12px;"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-danger" onclick="confirmImport()" id="importBtn" disabled>
+        开始导入恢复
+      </button>
+      <span style="font-size:12px;color:var(--text-muted);">未选择文件</span>
+    </div>
+  </div>
+</main>
+
+<!-- 确认弹窗 -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <div class="modal-title">确认覆盖数据库？</div>
+    <div class="modal-body">
+      此操作将用备份文件替换当前所有数据，操作不可撤销（系统会自动做一次 .bak 临时备份用于回滚）。<br><br>
+      确认要继续吗？
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-danger" onclick="doImport()">确认导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ── 初始化 ──────────────────────────────────────────
+(async function() {
+  const res = await fetch('/api/auth/me').then(r => r.json()).catch(() => null);
+  if (!res || !res.success) { window.location.href = '/login'; return; }
+  if (res.user.role !== 'admin') {
+    showMsg('importMsg', 'error', '仅管理员可访问此页面，正在跳转...');
+    setTimeout(() => window.location.href = '/', 1500);
+    return;
+  }
+  document.getElementById('usernameLabel').textContent = res.user.username;
+  loadInfo();
+})();
+
+// ── 数据库信息 ─────────────────────────────────────
+async function loadInfo() {
+  document.getElementById('refreshBtn').disabled = true;
+  try {
+    const res = await fetch('/api/backup/info').then(r => r.json());
+    if (!res.success) { toast('加载失败: ' + res.error); return; }
+    const d = res.data;
+    document.getElementById('statSize').textContent   = d.db_size;
+    document.getElementById('statTables').textContent = d.table_count;
+    document.getElementById('statRows').textContent   = d.total_rows.toLocaleString();
+    document.getElementById('statMtime').textContent  = d.db_mtime;
+
+    // 填充表列表
+    const tbody = document.getElementById('tableRows');
+    tbody.innerHTML = d.tables.map(t => `
+      <div class="table-row">
+        <span class="table-name">${t.name}</span>
+        <span class="table-rows">${t.rows.toLocaleString()}</span>
+      </div>
+    `).join('');
+    document.getElementById('tableList').style.display = d.tables.length ? '' : 'none';
+  } catch(e) {
+    toast('网络错误: ' + e.message);
+  } finally {
+    document.getElementById('refreshBtn').disabled = false;
+  }
+}
+
+// ── 导出 ──────────────────────────────────────────
+async function doExport() {
+  const btn = document.getElementById('exportBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 正在生成...';
+  document.getElementById('exportMsg').innerHTML = '';
+  try {
+    const res = await fetch('/api/backup/export');
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      showMsg('exportMsg', 'error', j.error || '导出失败');
+      return;
+    }
+    // 触发文件下载
+    const cd   = res.headers.get('Content-Disposition') || '';
+    const match = cd.match(/filename="?([^"]+)"?/);
+    const fname = match ? match[1] : 'backup.sql';
+    const blob  = await res.blob();
+    const url   = URL.createObjectURL(blob);
+    const a     = document.createElement('a');
+    a.href      = url;
+    a.download  = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showMsg('exportMsg', 'success', `备份文件 "${fname}" 已开始下载`);
+  } catch(e) {
+    showMsg('exportMsg', 'error', '网络错误: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '导出数据库备份';
+  }
+}
+
+// ── 文件选择 ──────────────────────────────────────
+function onFileSelect(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('dropFilename').textContent = '已选择：' + file.name;
+  document.getElementById('importBtn').disabled = false;
+  // 更新按钮旁提示
+  document.querySelector('.btn-row span').textContent = file.name;
+  document.getElementById('importMsg').innerHTML = '';
+}
+
+// 拖拽
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const input = document.getElementById('sqlFile');
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  input.files = dt.files;
+  onFileSelect(input);
+});
+
+// ── 导入确认弹窗 ─────────────────────────────────
+function confirmImport() {
+  const file = document.getElementById('sqlFile').files[0];
+  if (!file) { toast('请先选择备份文件'); return; }
+  document.getElementById('confirmModal').classList.add('active');
+}
+function closeModal() {
+  document.getElementById('confirmModal').classList.remove('active');
+}
+
+// ── 执行导入 ─────────────────────────────────────
+async function doImport() {
+  closeModal();
+  const file = document.getElementById('sqlFile').files[0];
+  if (!file) return;
+
+  const btn = document.getElementById('importBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 正在导入...';
+  document.getElementById('importMsg').innerHTML = '';
+
+  // 显示进度条（模拟）
+  const pw    = document.getElementById('progressWrap');
+  const pb    = document.getElementById('progressBar');
+  const plbl  = document.getElementById('progressLabel');
+  pw.style.display = '';
+  let pct = 0;
+  const timer = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 8, 85);
+    pb.style.width = pct + '%';
+    plbl.textContent = '正在上传并写入数据库...';
+  }, 200);
+
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res  = await fetch('/api/backup/import', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    clearInterval(timer);
+    pb.style.width = '100%';
+    plbl.textContent = '完成';
+    setTimeout(() => { pw.style.display = 'none'; pb.style.width = '0%'; }, 1000);
+
+    if (data.success) {
+      showMsg('importMsg', 'success', data.message);
+      loadInfo();
+    } else {
+      showMsg('importMsg', 'error', data.error || '导入失败');
+    }
+  } catch(e) {
+    clearInterval(timer);
+    pw.style.display = 'none';
+    showMsg('importMsg', 'error', '网络错误: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '开始导入恢复';
+  }
+}
+
+// ── 工具函数 ──────────────────────────────────────
+function showMsg(id, type, text) {
+  const icons = { success: '&#10003;', error: '&#10007;', warn: '&#9888;', info: 'i' };
+  document.getElementById(id).innerHTML = `
+    <div class="alert alert-${type}">
+      <span>${icons[type] || 'i'}</span>
+      <span>${text}</span>
+    </div>`;
+}
+
+function toast(msg, dur = 2800) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = 'none', dur);
+}
+</script>
+</body>
+</html>

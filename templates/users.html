@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <script src="/static/js/theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理 - 财务对账平台</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:          var(--c-0f1117);
+            --surface:     var(--c-1a1d27);
+            --surface2:    var(--c-21253a);
+            --border:      var(--c-2a2d3a);
+            --accent:      var(--c-4f8ef7);
+            --accent-h:    var(--c-3a7aee);
+            --text:        var(--c-e2e8f0);
+            --text-muted:  var(--c-8892a4);
+            --danger:      var(--c-ef4444);
+            --danger-h:    var(--c-dc2626);
+            --success:     var(--c-22c55e);
+            --radius:      10px;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+
+        /* ── 顶栏 ── */
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .topbar-left { display: flex; align-items: center; gap: 16px; }
+
+        .back-btn {
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 13px;
+            padding: 5px 12px;
+            transition: color 0.15s, border-color 0.15s;
+        }
+
+        .back-btn:hover { color: var(--text); border-color: var(--text-muted); }
+
+        .topbar h1 { font-size: 16px; font-weight: 600; }
+
+        .current-user { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+
+        .badge {
+            background: var(--c-r79-142-247-a0_15);
+            border: 1px solid var(--c-r79-142-247-a0_3);
+            border-radius: 4px;
+            color: var(--accent);
+            font-size: 11px;
+            padding: 1px 7px;
+        }
+
+        /* ── 主体 ── */
+        .main {
+            max-width: 900px;
+            margin: 32px auto;
+            padding: 0 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* ── 卡片 ── */
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .panel-header h2 { font-size: 14px; font-weight: 600; }
+        .panel-header p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+        .panel-body { padding: 20px; }
+
+        /* ── 表单行 ── */
+        .form-row {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 140px; }
+
+        label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+
+        input, select {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            color: var(--text);
+            font-size: 14px;
+            padding: 9px 12px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        input:focus, select:focus { border-color: var(--accent); }
+
+        select option { background: var(--surface); }
+
+        /* ── 按钮 ── */
+        .btn {
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 9px 18px;
+            transition: background 0.15s, opacity 0.15s;
+            white-space: nowrap;
+        }
+
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        .btn-primary { background: var(--accent); color: var(--c-fff); }
+        .btn-primary:hover:not(:disabled) { background: var(--accent-h); }
+
+        .btn-danger { background: var(--c-r239-68-68-a0_12); border: 1px solid var(--c-r239-68-68-a0_3); color: var(--danger); }
+        .btn-danger:hover:not(:disabled) { background: var(--danger); color: var(--c-fff); }
+
+        .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+        .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: var(--text-muted); }
+
+        /* ── 消息提示 ── */
+        .msg {
+            font-size: 13px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-top: 12px;
+            display: none;
+        }
+
+        .msg.show { display: block; }
+        .msg.success { background: var(--c-r34-197-94-a0_12); border: 1px solid var(--c-r34-197-94-a0_3); color: var(--success); }
+        .msg.error   { background: var(--c-r239-68-68-a0_12); border: 1px solid var(--c-r239-68-68-a0_3); color: var(--danger); }
+
+        /* ── 用户表格 ── */
+        .user-table { width: 100%; border-collapse: collapse; }
+
+        .user-table th {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 500;
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .user-table td {
+            font-size: 13px;
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        .user-table tr:last-child td { border-bottom: none; }
+        .user-table tr:hover td { background: var(--c-r255-255-255-a0_02); }
+
+        .role-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .role-badge.admin   { background: var(--c-r79-142-247-a0_15); border: 1px solid var(--c-r79-142-247-a0_3); color: var(--accent); }
+        .role-badge.user    { background: var(--c-r136-146-164-a0_15); border: 1px solid var(--c-r136-146-164-a0_3); color: var(--text-muted); }
+        .role-badge.sales   { background: var(--c-r34-197-94-a0_15); border: 1px solid var(--c-r34-197-94-a0_3); color: var(--success); }
+        .role-badge.finance { background: var(--c-r245-158-11-a0_15); border: 1px solid var(--c-r245-158-11-a0_3); color: var(--c-f59e0b); }
+
+        .actions { display: flex; gap: 8px; }
+
+        /* ── 重置密码内联输入 ── */
+        .inline-reset { display: none; gap: 8px; align-items: center; margin-top: 8px; }
+        .inline-reset.show { display: flex; }
+        .inline-reset input { flex: 1; font-size: 13px; padding: 7px 10px; }
+
+        /* ── 分割线 ── */
+        .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div class="topbar-left">
+        <button class="back-btn" onclick="window.location.href='/settings'">← 返回系统设置</button>
+        <h1>用户管理</h1>
+    </div>
+    <div class="current-user">
+        <span id="currentUsername">加载中...</span>
+        <span class="badge" id="currentRole"></span>
+        <button class="btn btn-ghost" style="padding:5px 12px;font-size:12px;" onclick="logout()">退出登录</button>
+    </div>
+</div>
+
+<div class="main">
+
+    <!-- 修改自己密码 -->
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2>修改密码</h2>
+                <p>修改当前登录账号的密码</p>
+            </div>
+        </div>
+        <div class="panel-body">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>原密码</label>
+                    <input type="password" id="oldPw" placeholder="输入原密码">
+                </div>
+                <div class="form-group">
+                    <label>新密码</label>
+                    <input type="password" id="newPw" placeholder="至少 4 位">
+                </div>
+                <div class="form-group">
+                    <label>确认新密码</label>
+                    <input type="password" id="confirmPw" placeholder="再次输入新密码">
+                </div>
+                <button class="btn btn-primary" onclick="changePassword()">确认修改</button>
+            </div>
+            <div class="msg" id="changePwMsg"></div>
+        </div>
+    </div>
+
+    <!-- 用户列表（仅管理员可见） -->
+    <div class="panel" id="adminPanel" style="display:none;">
+        <div class="panel-header">
+            <div>
+                <h2>用户列表</h2>
+                <p>管理系统中的所有用户账号</p>
+            </div>
+        </div>
+        <div class="panel-body">
+            <div id="userTableWrap">
+                <table class="user-table" id="userTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>角色</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableBody"></tbody>
+                </table>
+            </div>
+
+            <hr class="divider">
+
+            <!-- 新建用户 -->
+            <h3 style="font-size:13px;font-weight:600;margin-bottom:14px;color:var(--text-muted);">新建用户</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="newUsername" placeholder="2-32 字符">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="newUserPw" placeholder="至少 4 位">
+                </div>
+                <div class="form-group" style="max-width:120px;">
+                    <label>角色</label>
+                    <select id="newUserRole">
+                        <option value="user">普通用户</option>
+                        <option value="sales">销售</option>
+                        <option value="finance">财务</option>
+                        <option value="admin">管理员</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="createUser()">创建用户</button>
+            </div>
+            <div class="msg" id="createUserMsg"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let currentUser = null;
+
+    // 角色代码 → 中文展示名
+    const ROLE_LABELS = { admin: '管理员', sales: '销售', finance: '财务', user: '普通用户' };
+    function roleLabel(role) { return ROLE_LABELS[role] || '普通用户'; }
+
+    // ── 初始化 ────────────────────────────────────────────────
+    async function init() {
+        const res = await fetch('/api/auth/me').then(r => r.json());
+        if (!res.success) { window.location.href = '/login'; return; }
+        currentUser = res.user;
+        document.getElementById('currentUsername').textContent = currentUser.username;
+        document.getElementById('currentRole').textContent = roleLabel(currentUser.role);
+        if (currentUser.role === 'admin') {
+            document.getElementById('adminPanel').style.display = '';
+            loadUsers();
+        }
+    }
+
+    // ── 加载用户列表 ─────────────────────────────────────────
+    async function loadUsers() {
+        const res = await fetch('/api/auth/users').then(r => r.json());
+        if (!res.success) return;
+        const tbody = document.getElementById('userTableBody');
+        tbody.innerHTML = '';
+        res.data.forEach(u => {
+            const tr = document.createElement('tr');
+            tr.id = `user-row-${u.username}`;
+            tr.innerHTML = `
+                <td>${u.id}</td>
+                <td><strong>${u.username}</strong></td>
+                <td><span class="role-badge ${u.role}">${roleLabel(u.role)}</span></td>
+                <td style="color:var(--text-muted);font-size:12px;">${(u.created_at || '').slice(0,16)}</td>
+                <td>
+                    <div class="actions">
+                        <button class="btn btn-ghost" style="font-size:12px;padding:5px 10px;"
+                            onclick="toggleReset('${u.username}')">重置密码</button>
+                        ${u.username !== 'admin' ? `<button class="btn btn-danger" style="font-size:12px;padding:5px 10px;"
+                            onclick="deleteUser('${u.username}')">删除</button>` : ''}
+                    </div>
+                    <div class="inline-reset" id="reset-${u.username}">
+                        <input type="password" placeholder="输入新密码" id="resetpw-${u.username}">
+                        <button class="btn btn-primary" style="font-size:12px;padding:6px 12px;"
+                            onclick="doReset('${u.username}')">确认</button>
+                        <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;"
+                            onclick="toggleReset('${u.username}')">取消</button>
+                    </div>
+                </td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // ── 修改自己密码 ─────────────────────────────────────────
+    async function changePassword() {
+        const oldPw = document.getElementById('oldPw').value;
+        const newPw = document.getElementById('newPw').value;
+        const confirmPw = document.getElementById('confirmPw').value;
+        const msgEl = document.getElementById('changePwMsg');
+        if (newPw !== confirmPw) { showMsg(msgEl, '两次输入的新密码不一致', 'error'); return; }
+        const res = await fetch('/api/auth/change_password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ old_password: oldPw, new_password: newPw })
+        }).then(r => r.json());
+        if (res.success) {
+            showMsg(msgEl, '密码修改成功', 'success');
+            document.getElementById('oldPw').value = '';
+            document.getElementById('newPw').value = '';
+            document.getElementById('confirmPw').value = '';
+        } else {
+            showMsg(msgEl, res.error?.message || '修改失败', 'error');
+        }
+    }
+
+    // ── 新建用户 ─────────────────────────────────────────────
+    async function createUser() {
+        const username = document.getElementById('newUsername').value.trim();
+        const password = document.getElementById('newUserPw').value;
+        const role = document.getElementById('newUserRole').value;
+        const msgEl = document.getElementById('createUserMsg');
+        const res = await fetch('/api/auth/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, role })
+        }).then(r => r.json());
+        if (res.success) {
+            showMsg(msgEl, res.message, 'success');
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newUserPw').value = '';
+            loadUsers();
+        } else {
+            showMsg(msgEl, res.error?.message || '创建失败', 'error');
+        }
+    }
+
+    // ── 重置密码（管理员） ────────────────────────────────────
+    function toggleReset(username) {
+        const el = document.getElementById(`reset-${username}`);
+        el.classList.toggle('show');
+    }
+
+    async function doReset(username) {
+        const newPw = document.getElementById(`resetpw-${username}`).value;
+        const res = await fetch(`/api/auth/users/${username}/reset_password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ new_password: newPw })
+        }).then(r => r.json());
+        if (res.success) {
+            alert(`用户 ${username} 密码已重置`);
+            toggleReset(username);
+        } else {
+            alert(res.error?.message || '重置失败');
+        }
+    }
+
+    // ── 删除用户 ─────────────────────────────────────────────
+    async function deleteUser(username) {
+        if (!confirm(`确定要删除用户 "${username}" 吗？此操作不可恢复。`)) return;
+        const res = await fetch(`/api/auth/users/${username}`, {
+            method: 'DELETE'
+        }).then(r => r.json());
+        if (res.success) {
+            loadUsers();
+        } else {
+            alert(res.error?.message || '删除失败');
+        }
+    }
+
+    // ── 退出登录 ─────────────────────────────────────────────
+    async function logout() {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+    }
+
+    function showMsg(el, text, type) {
+        el.textContent = text;
+        el.className = `msg show ${type}`;
+        setTimeout(() => el.classList.remove('show'), 4000);
+    }
+
+    init();
+</script>
+</body>
+</html>

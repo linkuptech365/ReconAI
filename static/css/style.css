@@ -1,0 +1,87 @@
+/* --- 基础布局 --- */
+body { 
+    margin:0; background:var(--c-f4f7f9); overflow-x:hidden; overflow-y: auto; 
+    font-family:'Segoe UI', system-ui, sans-serif; 
+}
+
+#canvas { 
+    width:100vw; min-height: 100vh; position:relative; 
+    background-image: radial-gradient(var(--c-d1d1d1) 1px, transparent 0); 
+    background-size: 30px 30px; 
+}
+
+#suggestion-layer { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 5; }
+
+/* --- 永久绑定清单面板（与不对账清单同风格） --- */
+.matched-container {
+    margin: 100px 40px 20px 40px;
+    padding-top: 20px;
+}
+
+.matched-header {
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--c-333);
+    margin-bottom: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.matched-list {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid var(--c-dee2e6);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--c-f8f9fa);
+}
+
+.matched-item {
+    background: white;
+    border: 1px solid var(--c-dee2e6);
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.matched-item:last-child {
+    margin-bottom: 0;
+}
+
+.matched-item:hover {
+    background: var(--c-f8f9fa);
+}
+
+.btn-unbind {
+    background: var(--c-dc3545);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.btn-unbind:hover {
+    background: var(--c-c82333);
+}
+
+/* --- 磁吸卡片样式 --- */
+.card {
+    width: 240px; min-height: 100px; padding: 10px 12px; background: white; border-radius: 10px;
+    position: absolute; cursor: grab; user-select: none;
+    box-shadow: 0 6px 14px var(--c-r0-0-0-a0_05); border: 2px solid transparent;
+    z-index: 10; font-size: 12px; transition: box-shadow 0.2s, transform 0.2s;
+}
+.bank-card { border-left: 6px solid var(--c-007bff); }
+.inv-card { border-left: 6px solid var(--c-fd7e14); }
+
+/* --- 状态反馈 --- */
+.snapping { border-color: var(--c-198754) !important; box-shadow: 0 0 30px var(--c-r25-135-84-a0_4); transform: scale(1.05); }
+.match-suggest { border: 2px dashed var(--c-198754); animation: glow 2s infinite; }
+@keyframes glow { 0% { box-shadow: 0 0 5px var(--c-198754); } 50% { box-shadow: 0 0 15px var(--c-198754); } 100% { box-shadow: 0 0 5px var(--c-198754); } }

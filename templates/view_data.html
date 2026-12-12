@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <script src="/static/js/theme.js"></script>
+    <meta charset="UTF-8">
+    <title>{{ brand.app_name }} - 导入数据查询记录</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .table-container {
+            margin: 120px 40px 40px 40px; background: white; padding: 20px; border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            max-height: calc(100vh - 200px); overflow-y: auto; position: relative;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: auto; }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
+        th { background: #f8f9fa; color: #666; font-weight: 600; position: sticky; top: 0; z-index: 2; }
+
+        /* 筛选行 */
+        .filter-row th { background: #fff; padding: 4px 6px; position: sticky; top: 40px; z-index: 1; }
+        .filter-input {
+            width: 100%; padding: 4px 8px; border: 1px solid #ddd; border-radius: 4px;
+            font-size: 12px; color: #333; outline: none; box-sizing: border-box;
+        }
+        .filter-input:focus { border-color: #0d6efd; box-shadow: 0 0 0 2px rgba(13,110,253,0.15); }
+        .filter-input::placeholder { color: #bbb; }
+
+        /* 列选择器样式 */
+        .col-selector { 
+            background: #fff; padding: 15px; border-radius: 10px; margin: 10px 40px; 
+            border: 1px solid #eee; display: flex; flex-wrap: wrap; gap: 10px; 
+        }
+        .col-checkbox { display: flex; align-items: center; font-size: 12px; color: #555; background: #f4f7f9; padding: 4px 10px; border-radius: 5px; cursor: pointer; }
+        .col-checkbox input { margin-right: 5px; }
+
+        .btn-del { color: #dc3545; border: 1px solid #dc3545; padding: 2px 8px; border-radius: 4px; background: none; cursor: pointer; font-size: 11px; }
+        .btn-del:hover { background: #dc3545; color: white; }
+
+        /* 批量操作栏 */
+        .batch-bar {
+            display: none; align-items: center; gap: 12px;
+            background: #fff3f3; border: 1px solid #f5c6cb; border-radius: 8px;
+            padding: 10px 20px; margin: 10px 40px; font-size: 13px; color: #721c24;
+        }
+        .batch-bar.active { display: flex; }
+        .batch-bar .batch-count { font-weight: 600; }
+        .btn-batch-del {
+            background: #dc3545; color: white; border: none; padding: 6px 16px;
+            border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;
+        }
+        .btn-batch-del:hover { background: #c82333; }
+        .btn-batch-cancel {
+            background: none; color: #666; border: 1px solid #ccc; padding: 5px 14px;
+            border-radius: 6px; cursor: pointer; font-size: 12px;
+        }
+        .btn-batch-cancel:hover { background: #f0f0f0; }
+
+        /* 复选框样式 */
+        .row-checkbox { width: 16px; height: 16px; cursor: pointer; accent-color: #dc3545; }
+        th.check-col, td.check-col { width: 40px; text-align: center; }
+        tr.selected-row { background: #fff3f3 !important; }
+
+        /* 加载提示 */
+        .load-more-hint {
+            text-align: center; padding: 12px; color: #999; font-size: 12px;
+            display: none;
+        }
+        .load-more-hint.visible { display: block; }
+
+        /* 表格统计栏 */
+        .table-stats {
+            display: flex; align-items: center; gap: 16px;
+            margin: 0 40px 0 40px; padding: 6px 16px;
+            font-size: 12px; color: #888;
+        }
+
+        /* 手工录入按钮 */
+        .btn-add-record {
+            background: #0d6efd; color: white; border: none;
+            padding: 7px 18px; border-radius: 7px; font-size: 13px;
+            font-weight: 600; cursor: pointer; display: flex;
+            align-items: center; gap: 6px; white-space: nowrap;
+        }
+        .btn-add-record:hover { background: #0b5ed7; }
+
+        /* 录入弹窗遮罩 */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.45); z-index: 1000;
+            align-items: center; justify-content: center;
+        }
+        .modal-overlay.open { display: flex; }
+
+        /* 录入弹窗主体 */
+        .modal-box {
+            background: #fff; border-radius: 14px;
+            width: 680px; max-width: calc(100vw - 40px);
+            max-height: 85vh; display: flex; flex-direction: column;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+        }
+        .modal-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 18px 24px 14px; border-bottom: 1px solid #f0f0f0;
+        }
+        .modal-title { font-size: 16px; font-weight: 700; color: #222; }
+        .modal-close {
+            background: none; border: none; font-size: 20px; color: #999;
+            cursor: pointer; line-height: 1; padding: 2px 6px; border-radius: 4px;
+        }
+        .modal-close:hover { background: #f5f5f5; color: #333; }
+        .modal-body {
+            padding: 20px 24px; overflow-y: auto; flex: 1;
+        }
+        .modal-footer {
+            padding: 14px 24px; border-top: 1px solid #f0f0f0;
+            display: flex; justify-content: flex-end; gap: 10px;
+        }
+
+        /* 录入表单 */
+        .entry-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+        .entry-form .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .entry-form .form-group.full-width { grid-column: 1 / -1; }
+        .entry-form label { font-size: 12px; color: #666; font-weight: 500; }
+        .entry-form input, .entry-form select {
+            padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px;
+            font-size: 13px; color: #333; outline: none; background: #fafafa;
+        }
+        .entry-form input:focus, .entry-form select:focus {
+            border-color: #0d6efd; background: #fff;
+            box-shadow: 0 0 0 2px rgba(13,110,253,0.12);
+        }
+        .entry-form input::placeholder { color: #bbb; }
+
+        .btn-submit {
+            background: #0d6efd; color: white; border: none;
+            padding: 9px 24px; border-radius: 7px; font-size: 14px;
+            font-weight: 600; cursor: pointer;
+        }
+        .btn-submit:hover { background: #0b5ed7; }
+        .btn-submit:disabled { background: #93b8f7; cursor: not-allowed; }
+        .btn-cancel-modal {
+            background: none; color: #666; border: 1px solid #ccc;
+            padding: 8px 20px; border-radius: 7px; font-size: 14px; cursor: pointer;
+        }
+        .btn-cancel-modal:hover { background: #f5f5f5; }
+
+        /* 编辑按钮 */
+        .btn-edit {
+            background: rgba(59,130,246,0.1); color: #3b82f6;
+            border: 1px solid rgba(59,130,246,0.3);
+            padding: 4px 10px; border-radius: 5px; font-size: 12px;
+            cursor: pointer; margin-right: 4px;
+        }
+        .btn-edit:hover { background: rgba(59,130,246,0.2); }
+
+        /* 编辑记录弹窗 */
+        #editRecordModal {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.45); z-index: 9999;
+            align-items: center; justify-content: center;
+            overflow-y: auto; padding: 20px 0;
+        }
+        #editRecordModal.active { display: flex; }
+        #editRecordModal .modal-box {
+            background: #fff; border-radius: 12px; padding: 28px 32px;
+            width: 720px; max-width: 95vw;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+        }
+        #editRecordModal .modal-title {
+            font-size: 16px; font-weight: 700; color: #1e293b;
+            margin-bottom: 6px;
+        }
+        #editRecordModal .modal-subtitle {
+            font-size: 12px; color: #94a3b8; margin-bottom: 20px;
+        }
+        #editRecordModal .edit-section-title {
+            font-size: 11px; font-weight: 700; color: #94a3b8;
+            text-transform: uppercase; letter-spacing: 0.06em;
+            margin: 18px 0 10px; padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        #editRecordModal .edit-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px;
+        }
+        #editRecordModal .edit-grid .full-col {
+            grid-column: 1 / -1;
+        }
+        #editRecordModal .edit-field {
+            display: flex; flex-direction: column;
+        }
+        #editRecordModal .edit-field label {
+            font-size: 11px; color: #64748b;
+            font-weight: 600; margin-bottom: 5px;
+        }
+        #editRecordModal .edit-field input,
+        #editRecordModal .edit-field select {
+            width: 100%; box-sizing: border-box;
+            padding: 8px 10px; border: 1px solid #d1d5db;
+            border-radius: 7px; font-size: 13px; color: #1e293b;
+            background: #fff;
+        }
+        #editRecordModal .edit-field input:focus,
+        #editRecordModal .edit-field select:focus {
+            outline: none; border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        #editRecordModal .edit-field input[readonly] {
+            background: #f8fafc; color: #94a3b8; cursor: not-allowed;
+        }
+        #editRecordModal .modal-footer {
+            display: flex; justify-content: flex-end; gap: 10px;
+            margin-top: 24px; padding-top: 16px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .form-loading {
+            text-align: center; padding: 30px; color: #999; font-size: 13px;
+        }
+        .form-notice {
+            background: #f0f6ff; border: 1px solid #cde; border-radius: 7px;
+            padding: 9px 14px; font-size: 12px; color: #3b6ea5;
+            margin-bottom: 16px; line-height: 1.6;
+        }
+
+        /* 重复数据区块 */
+        .dup-section {
+            margin: 0 40px 40px 40px;
+            display: none;
+        }
+        .dup-section.visible { display: block; }
+
+        .dup-header {
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 16px;
+            background: #fff8f0; border: 1px solid #fcd8a8;
+            border-radius: 10px 10px 0 0;
+            cursor: pointer; user-select: none;
+        }
+        .dup-header-icon {
+            width: 18px; height: 18px; flex-shrink: 0;
+            color: #d97706;
+        }
+        .dup-header-title {
+            font-size: 13px; font-weight: 600; color: #92400e; flex: 1;
+        }
+        .dup-header-count {
+            font-size: 12px; font-weight: 700;
+            background: #d97706; color: white;
+            padding: 2px 8px; border-radius: 10px;
+        }
+        .dup-header-toggle {
+            font-size: 11px; color: #b45309;
+        }
+        .dup-body {
+            background: white; border: 1px solid #fcd8a8; border-top: none;
+            border-radius: 0 0 10px 10px;
+            max-height: 360px; overflow-y: auto;
+        }
+        .dup-table {
+            width: 100%; border-collapse: collapse; font-size: 12px;
+        }
+        .dup-table th {
+            background: #fffbf5; color: #92400e; font-weight: 600;
+            padding: 9px 12px; border-bottom: 1px solid #fcd8a8;
+            white-space: nowrap; position: sticky; top: 0; z-index: 1;
+            text-align: left;
+        }
+        .dup-table td {
+            padding: 8px 12px; border-bottom: 1px solid #fef3c7;
+            color: #555; white-space: nowrap;
+        }
+        .dup-table tr:last-child td { border-bottom: none; }
+        .dup-table tr:hover td { background: #fffbf5; }
+        .dup-meta {
+            font-size: 11px; color: #b45309;
+            padding: 6px 12px; background: #fffbf5;
+            border-top: 1px solid #fcd8a8;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .btn-clear-dup {
+            background: none; border: 1px solid #d97706; color: #d97706;
+            padding: 3px 10px; border-radius: 5px; font-size: 11px;
+            cursor: pointer;
+        }
+        .btn-clear-dup:hover { background: #d97706; color: white; }
+        .dup-empty {
+            padding: 24px; text-align: center;
+            color: #b45309; font-size: 12px;
+        }
+
+        /* ===== 数据查看页：统一浅色/深色主题（页面内变量） ===== */
+        :root {
+            --vd-bg: #f5f7fa; --vd-surface: #ffffff; --vd-panel: #ffffff;
+            --vd-border: #e2e8f0; --vd-line: #eef2f6;
+            --vd-text: #0f172a; --vd-text2: #475569; --vd-muted: #94a3b8;
+            --vd-head: #f1f5f9; --vd-row-alt: #f8fafc; --vd-row-hover: #eff6ff; --vd-row-selected: #fff1f2;
+            --vd-accent: #2563eb; --vd-in: #059669; --vd-out: #e11d48;
+            --vd-input-bg: #ffffff; --vd-scroll: #cbd5e1;
+            --vd-font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            --vd-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        }
+        [data-theme="dark"] {
+            --vd-bg: #0f1117; --vd-surface: #161b26; --vd-panel: #1b2130;
+            --vd-border: #2a3142; --vd-line: #222a3a;
+            --vd-text: #e5e7eb; --vd-text2: #aab2c0; --vd-muted: #6b7280;
+            --vd-head: #1c2230; --vd-row-alt: #131824; --vd-row-hover: #1b2640; --vd-row-selected: #3a1f27;
+            --vd-accent: #3b82f6; --vd-in: #34d399; --vd-out: #fb7185;
+            --vd-input-bg: #0f1117; --vd-scroll: #3a4358;
+        }
+        body { background: var(--vd-bg); color: var(--vd-text); font-family: var(--vd-font); }
+
+        /* 顶部导航：返回链接 + 分段胶囊 + 操作按钮 */
+        .vd-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 20px 40px 0; }
+        .vd-back {
+            display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px;
+            font-size: 13px; font-weight: 600; text-decoration: none; color: var(--vd-text2);
+            background: var(--vd-surface); border: 1px solid var(--vd-border); border-radius: 999px;
+        }
+        .vd-back:hover { color: var(--vd-accent); border-color: var(--vd-accent); }
+        .vd-seg { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+        .tab-btn {
+            padding: 6px 16px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
+            color: var(--vd-text2); background: var(--vd-surface);
+            border: 1px solid var(--vd-border); border-radius: 999px; transition: all .15s;
+        }
+        .tab-btn:hover { border-color: var(--vd-accent); color: var(--vd-accent); }
+        .tab-btn.active-tab { background: var(--vd-accent); border-color: var(--vd-accent); color: #fff; }
+        .btn-add-record { margin-left: auto; font-family: inherit; }
+
+        /* 列显示配置：下拉面板 */
+        .col-selector { display: flex; align-items: center; gap: 10px; margin: 14px 40px 0; padding: 0; background: none; border: none; }
+        .col-pop { position: relative; }
+        .col-pop-btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+            font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer;
+            color: var(--vd-text2); background: var(--vd-surface);
+            border: 1px solid var(--vd-border); border-radius: 8px;
+        }
+        .col-pop-btn:hover, .col-pop.open .col-pop-btn { border-color: var(--vd-accent); color: var(--vd-accent); }
+        .col-pop-panel {
+            display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+            width: min(620px, calc(100vw - 80px)); max-height: 320px; overflow-y: auto;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px 8px; padding: 12px;
+            background: var(--vd-panel); border: 1px solid var(--vd-border); border-radius: 12px;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, .14);
+        }
+        .col-pop.open .col-pop-panel { display: grid; }
+        .col-checkbox {
+            background: transparent; color: var(--vd-text2); font-size: 12px; padding: 5px 8px; border-radius: 6px;
+        }
+        .col-checkbox:hover { background: var(--vd-head); }
+        .col-checkbox input { accent-color: var(--vd-accent); margin-right: 8px; }
+        .col-checkbox span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .table-stats { margin: 10px 40px 0; padding: 0; color: var(--vd-muted); }
+        .table-stats b { color: var(--vd-text); }
+
+        /* 数据表格 */
+        .table-container {
+            margin: 12px 40px 40px; padding: 0; background: var(--vd-surface);
+            border: 1px solid var(--vd-border); border-radius: 14px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+            max-height: calc(100vh - 230px);
+            scrollbar-width: thin; scrollbar-color: var(--vd-scroll) transparent;
+        }
+        .table-container::-webkit-scrollbar { width: 10px; height: 10px; }
+        .table-container::-webkit-scrollbar-track { background: transparent; }
+        .table-container::-webkit-scrollbar-thumb { background: var(--vd-scroll); border-radius: 6px; border: 2px solid var(--vd-surface); }
+        table { color: var(--vd-text); }
+        th, td { padding: 0 12px; border-bottom: 1px solid var(--vd-line); }
+        #tableHead th {
+            height: 40px; box-sizing: border-box; background: var(--vd-head); color: var(--vd-text2);
+            font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--vd-border);
+        }
+        .filter-row th { top: 40px; padding: 6px 8px; background: var(--vd-surface); border-bottom: 1px solid var(--vd-border); }
+        .filter-input {
+            padding: 5px 8px; font-size: 12px; font-family: inherit; color: var(--vd-text);
+            background: var(--vd-input-bg); border: 1px solid var(--vd-border); border-radius: 6px;
+        }
+        .filter-input::placeholder { color: var(--vd-muted); }
+        .filter-input:focus { border-color: var(--vd-accent); box-shadow: 0 0 0 1px var(--vd-accent); }
+        #tableBody td { height: 40px; font-size: 12px; font-weight: 500; color: var(--vd-text); background: var(--vd-surface); }
+        #tableBody tr:nth-child(even) td { background: var(--vd-row-alt); }
+        #tableBody tr:hover td { background: var(--vd-row-hover); }
+        #tableBody tr.selected-row td { background: var(--vd-row-selected); }
+        .row-checkbox { accent-color: var(--vd-accent); }
+
+        /* 金额：等宽 + 右对齐，借方/支出偏红，贷方/收入偏绿 */
+        td.num-cell, th.num-cell { text-align: right; }
+        td.num-cell { font-family: var(--vd-mono); font-variant-numeric: tabular-nums; font-weight: 600; }
+        th.num-cell { font-family: inherit; }
+        #tableBody td.num-out { color: var(--vd-out); }
+        #tableBody td.num-in { color: var(--vd-in); }
+        #tableBody td.num-zero { color: var(--vd-muted); font-weight: 500; }
+        .load-more-hint { color: var(--vd-muted); }
+  .load-more-hint.is-error { cursor: pointer; color: var(--vd-out); }
+  .load-spinner { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -2px;
+  border: 2px solid var(--vd-line); border-top-color: var(--vd-muted); border-radius: 50%; animation: vd-spin .7s linear infinite; }
+  @keyframes vd-spin { to { transform: rotate(360deg); } }
+  #tableBody td.empty-row { height: 64px; text-align: center; color: var(--vd-muted); }
+  .vd-subbar { display: flex; align-items: center; gap: 10px; margin: 14px 40px 0; }
+  .vd-subbar .col-selector { margin: 0; }
+  .link-filter-select { height: 32px; padding: 0 28px 0 10px; border: 1px solid var(--vd-line); border-radius: 6px; background: var(--vd-card, #fff); color: var(--vd-text); font-size: 13px; cursor: pointer; }
+  .link-filter-select:hover, .link-filter-select:focus { border-color: var(--vd-accent); outline: none; }
+  th.link-col, td.link-col { min-width: 120px; max-width: 220px; white-space: nowrap; }
+  .link-tag { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; padding: 2px 8px; margin-right: 4px; border-radius: 10px; font-size: 12px; line-height: 18px; }
+  .link-tag.linked { background: #e7f0ff; color: #0d6efd; }
+  .link-tag.unlinked { background: #eceff1; color: #78838c; }
+    </style>
+</head>
+<body>
+
+<div class="vd-toolbar">
+    <a href="/" class="vd-back">← 回到中心</a>
+    <div class="vd-seg">
+        <button class="tab-btn active-tab" onclick="switchTable('bank_flow', this)">银行流水</button>
+        <button class="tab-btn" onclick="switchTable('in_invoice', this)">进项发票</button>
+        <button class="tab-btn" onclick="switchTable('out_invoice', this)">销项发票</button>
+        <button class="tab-btn" onclick="switchTable('cash_flow', this)">现金记录</button>
+    </div>
+    <button class="btn-add-record" id="btnAddRecord" onclick="openAddModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        手工录入
+    </button>
+</div>
+
+<script>window.CAN_DELETE = {{ 'true' if can_delete else 'false' }};</script>
+<div id="batchBar" class="batch-bar">
+    <span>已选择 <span id="batchCount" class="batch-count">0</span> 条记录</span>
+    {% if can_delete %}<button class="btn-batch-del" onclick="batchDelete()">批量删除</button>{% endif %}
+    <button class="btn-batch-cancel" onclick="clearSelection()">取消选择</button>
+</div>
+
+<div class="vd-subbar">
+    <div id="colSelector" class="col-selector"></div>
+    <select id="linkFilterSelect" class="link-filter-select" aria-label="按入槽状态筛选" onchange="onLinkFilterChange(this.value)">
+        <option value="">全部状态</option>
+        <option value="unlinked">仅看未分配</option>
+        <option value="linked">仅看已关联</option>
+    </select>
+</div>
+
+<div id="tableStats" class="table-stats"></div>
+
+<div class="table-container" id="tableContainer">
+    <table id="dataTable">
+        <thead>
+            <tr id="tableHead"></tr>
+            <tr id="filterRow" class="filter-row"></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+    <div id="loadSentinel" style="height:1px;"></div>
+  <div id="loadMoreHint" class="load-more-hint">加载中...</div>
+</div>
+
+<!-- 重复数据区块（仅进项/销项发票页签显示） -->
+<div class="dup-section" id="dupSection">
+    <div class="dup-header" onclick="toggleDupBody()">
+        <svg class="dup-header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        </svg>
+        <span class="dup-header-title" id="dupHeaderTitle">导入时检测到的重复数据</span>
+        <span class="dup-header-count" id="dupCount">0</span>
+        <span class="dup-header-toggle" id="dupToggleText">展开查看</span>
+    </div>
+    <div class="dup-body" id="dupBody" style="display:none;">
+        <div id="dupTableWrap"></div>
+        <div class="dup-meta">
+            <span id="dupMetaText"></span>
+            <button class="btn-clear-dup" onclick="clearDupRecords()">清空记录</button>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑记录弹窗 -->
+<div id="editRecordModal">
+    <div class="modal-box">
+        <div class="modal-title">编辑记录</div>
+        <div class="modal-subtitle" id="editModalSubtitle">仅填写需要修改的字段，空字段将保持原值不变。</div>
+        <input type="hidden" id="editRowId">
+        <input type="hidden" id="editTableName">
+
+        <!-- 银行流水专属：金额与方向 -->
+        <div id="editBankSection">
+            <div class="edit-section-title">金额信息</div>
+            <div class="edit-grid">
+                <div class="edit-field" id="editAmountWrap">
+                    <label>金额 (_amount)</label>
+                    <input type="number" id="editAmount" placeholder="正数金额" min="0" step="0.01">
+                </div>
+                <div class="edit-field" id="editDirectionWrap">
+                    <label>收付方向 (_direction)</label>
+                    <select id="editDirection">
+                        <option value="">-- 不修改 --</option>
+                        <option value="收入">收入（贷方）</option>
+                        <option value="支出">支出（借方）</option>
+                    </select>
+                </div>
+                <div class="edit-field">
+                    <label>余额</label>
+                    <input type="number" id="editBalance" placeholder="账户余额" step="0.01">
+                </div>
+                <div class="edit-field">
+                    <label>币种</label>
+                    <input type="text" id="editCurrency" placeholder="如：人民币、USD">
+                </div>
+            </div>
+        </div>
+
+        <!-- 通用字段：交易对方 -->
+        <div class="edit-section-title">交易对方</div>
+        <div class="edit-grid">
+            <div class="edit-field">
+                <label>对方户名</label>
+                <input type="text" id="editCounterparty" placeholder="对方户名">
+            </div>
+            <div class="edit-field">
+                <label>对方账号</label>
+                <input type="text" id="editOppositeAccount" placeholder="对方银行账号">
+            </div>
+            <div class="edit-field full-col">
+                <label>对方开户机构</label>
+                <input type="text" id="editOppositeBank" placeholder="对方开户银行名称">
+            </div>
+        </div>
+
+        <!-- 通用字段：本方账户 -->
+        <div class="edit-section-title">本方账户</div>
+        <div class="edit-grid">
+            <div class="edit-field">
+                <label>账号</label>
+                <input type="text" id="editAccountNo" placeholder="本方银行账号">
+            </div>
+            <div class="edit-field">
+                <label>账户名称</label>
+                <input type="text" id="editAccountName" placeholder="本方账户名称">
+            </div>
+        </div>
+
+        <!-- 通用字段：时间与描述 -->
+        <div class="edit-section-title">时间与描述</div>
+        <div class="edit-grid">
+            <div class="edit-field">
+                <label>交易时间</label>
+                <input type="date" id="editTxTime">
+            </div>
+            <div class="edit-field">
+                <label>来源 (_source)</label>
+                <select id="editSource">
+                    <option value="">-- 不修改 --</option>
+                    {% for e in entities|default([]) %}
+                    <option value="{{ e.code }}">{{ e.short_name }} ({{ e.code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="edit-field full-col">
+                <label>摘要</label>
+                <input type="text" id="editSummary" placeholder="交易摘要">
+            </div>
+            <div class="edit-field full-col">
+                <label>备注</label>
+                <input type="text" id="editRemark" placeholder="备注信息">
+            </div>
+        </div>
+
+        <div id="editErrorMsg" style="color:#ef4444;font-size:12px;margin-top:10px;display:none;"></div>
+
+        <div class="modal-footer">
+            <button class="btn-cancel-modal" onclick="closeEditModal()">取消</button>
+            <button class="btn-submit" id="btnSubmitEdit" onclick="submitEdit()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 手工录入弹窗 -->
+<div class="modal-overlay" id="addRecordModal" onclick="handleOverlayClick(event)">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span class="modal-title" id="modalTitle">手工录入记录</span>
+            <button class="modal-close" onclick="closeAddModal()" title="关闭">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-notice" id="modalNotice"></div>
+            <div id="entryFormContainer">
+                <div class="form-loading">正在加载字段...</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel-modal" onclick="closeAddModal()">取消</button>
+            <button class="btn-submit" id="btnSubmitRecord" onclick="submitRecord()">确认录入</button>
+        </div>
+    </div>
+</div>
+
+<!-- 现金记录 专用录入/编辑弹窗（走独立的 /api/cash_flow 接口，见下方脚本注释） -->
+<div class="modal-overlay" id="cashEntryModal" onclick="if(event.target === this) closeCashEntryModal()">
+    <div class="modal-box" style="width: 480px;">
+        <div class="modal-header">
+            <span class="modal-title" id="cashEntryModalTitle">添加现金记录</span>
+            <button class="modal-close" onclick="closeCashEntryModal()" title="关闭">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-notice">手工记录的现金收支，可在项目看板中指派到"采购付款/销售收款"槽位参与对账。若记录已被指派，需先在项目看板中解绑才能修改资金流向或删除。</div>
+            <input type="hidden" id="cashEntryId" value="">
+            <div class="entry-form">
+                <div class="form-group">
+                    <label>记录日期 <span style="color:#f87171;">*</span></label>
+                    <input type="date" id="cashEntryDate">
+                </div>
+                <div class="form-group">
+                    <label>资金流向 <span style="color:#f87171;">*</span></label>
+                    <select id="cashEntryDirection">
+                        <option value="支出">支出</option>
+                        <option value="收入">收入</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>金额 <span style="color:#f87171;">*</span></label>
+                    <input type="number" id="cashEntryAmount" min="0" step="0.01" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label>对方名称</label>
+                    <input type="text" id="cashEntryCounterparty" placeholder="例如：某某公司/个人">
+                </div>
+                <div class="form-group full-width">
+                    <label>备注</label>
+                    <input type="text" id="cashEntryRemark" placeholder="选填">
+                </div>
+            </div>
+            <div id="cashEntryErrorMsg" style="color:#ef4444;font-size:12px;margin-top:10px;display:none;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel-modal" onclick="closeCashEntryModal()">取消</button>
+            <button class="btn-submit" id="btnSubmitCashEntry" onclick="submitCashEntry()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentTable = 'bank_flow';
+    let allColumns = [];
+    let hiddenColumns = new Set(['id']);
+    let tableData = [];
+    let filteredData = [];
+    let selectedIds = new Set();
+    let columnFilters = {};
+
+    // --- 分页渲染参数 ---
+    const PAGE_SIZE = 30;
+    let currentPage = 0;
+    let hasMore = false;
+    let totalFiltered = 0;
+    let totalAll = 0;
+    let isLoadingMore = false;
+    let loadingFirst = false;
+    let loadError = false;
+    let loadSeq = 0;
+    let scrollObserver = null;
+
+    let linkFilter = '';
+
+    function escHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderLinkCell(row) {
+        const projs = Array.isArray(row.linked_projects) ? row.linked_projects : [];
+        if (row.linked_status !== 'linked' || projs.length === 0) {
+            return '<td class="link-col"><span class="link-tag unlinked">未分配</span></td>';
+        }
+        const full = projs.map(p => p.project_name).join('、');
+        const tags = projs.map(p => `<span class="link-tag linked">${escHtml(p.project_name)}</span>`).join('');
+        return `<td class="link-col" title="${escHtml(full)}">${tags}</td>`;
+    }
+
+    function onLinkFilterChange(value) {
+        linkFilter = value;
+        if (currentTable === 'cash_flow') {
+            applyCashFilters();
+            updateStats();
+            renderCashFlowTable();
+        } else {
+            reloadFirstPage();
+        }
+    }
+
+    async function fetchPage(tableName, page) {
+        const params = new URLSearchParams({ page: page, page_size: PAGE_SIZE });
+        if (linkFilter) params.set('linked_status', linkFilter);
+        if (Object.keys(columnFilters).length > 0) {
+            params.set('filters', JSON.stringify(columnFilters));
+        }
+        const res = await fetch(`/api/get_data/${tableName}?${params.toString()}`);
+        const result = await res.json();
+        if (!result.success) throw new Error(result.error || '加载失败');
+        return result;
+    }
+
+    function applyPageMeta(r) {
+        currentPage = r.page;
+        hasMore = !!r.has_more;
+        totalFiltered = r.total;
+        totalAll = r.total_all;
+    }
+
+    async function switchTable(tableName, btn) {
+        currentTable = tableName;
+        if(btn) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active-tab'));
+            btn.classList.add('active-tab');
+        }
+
+        // 现金记录走独立的 /api/cash_flow 接口（保留后端的入槽保护校验），
+        // 不复用通用的 get_data/manual_insert_record/update_record/delete_record，
+        // 因此单独分支处理，跳过下面通用表的加载逻辑。
+        document.getElementById('colSelector').style.display = '';
+        document.getElementById('batchBar').classList.remove('active');
+        selectedIds.clear();
+        linkFilter = '';
+        document.getElementById('linkFilterSelect').value = '';
+        if (tableName === 'cash_flow') {
+            loadSeq++;
+            hasMore = false;
+            isLoadingMore = false;
+            loadingFirst = false;
+            await loadCashFlowTable();
+            document.getElementById('tableContainer').scrollTop = 0;
+            if (document.getElementById('dupSection')) {
+                document.getElementById('dupSection').classList.remove('visible');
+            }
+            return;
+        }
+
+        columnFilters = {};
+        selectedIds.clear();
+        updateBatchBar();
+
+        const seq = ++loadSeq;
+        loadError = false;
+        hasMore = false;
+        isLoadingMore = true;
+        loadingFirst = true;
+        tableData = [];
+        filteredData = [];
+        document.getElementById('tableBody').innerHTML = '';
+        updateLoadHint();
+
+        try {
+            const [first, configRes] = await Promise.all([
+                fetchPage(tableName, 1),
+                fetch(`/api/view_column_config/${tableName}`)
+            ]);
+            const configResult = await configRes.json();
+            if (seq !== loadSeq) return;
+
+            allColumns = first.columns;
+            tableData = first.items;
+            applyPageMeta(first);
+
+            if (configResult.success && configResult.hidden_columns) {
+                hiddenColumns = new Set(configResult.hidden_columns);
+            } else {
+                hiddenColumns = new Set(['id']);
+            }
+
+            applyFilters();
+            renderColumnSelector();
+            renderTable();
+        } catch (e) {
+            if (seq !== loadSeq) return;
+            loadError = true;
+            document.getElementById('tableBody').innerHTML =
+                `<tr><td class="empty-row" colspan="${getVisibleCols().length + 2}">加载失败：${e.message}</td></tr>`;
+        } finally {
+            if (seq === loadSeq) {
+                isLoadingMore = false;
+                loadingFirst = false;
+                updateLoadHint();
+                rearmSentinel();
+            }
+        }
+        document.getElementById('tableContainer').scrollTop = 0;
+
+        // 重置重复数据区块折叠状态，并加载对应表的重复记录
+        _dupBodyOpen = false;
+        if (document.getElementById('dupBody')) {
+            document.getElementById('dupBody').style.display = 'none';
+            document.getElementById('dupToggleText').textContent = '展开查看';
+        }
+        loadDupSection(tableName);
+    }
+
+    // --- 筛选逻辑 ---
+    // 筛选在服务端完成，这里只同步“已加载的行”与统计栏
+    function applyFilters() {
+        filteredData = tableData;
+        updateStats();
+    }
+
+    function onFilterInput(col, value) {
+        if (value.trim() === '') {
+            delete columnFilters[col];
+        } else {
+            columnFilters[col] = value.trim();
+        }
+        reloadFirstPage();
+    }
+
+    // 筛选条件变化：重置到第 1 页，清空列表并重新请求首批数据
+    async function reloadFirstPage() {
+        const seq = ++loadSeq;
+        loadError = false;
+        isLoadingMore = true;
+        loadingFirst = true;
+        updateLoadHint();
+        try {
+            const r = await fetchPage(currentTable, 1);
+            if (seq !== loadSeq) return;
+            tableData = r.items;
+            applyPageMeta(r);
+            applyFilters();
+            resetAndRenderRows();
+            document.getElementById('tableContainer').scrollTop = 0;
+        } catch (e) {
+            if (seq !== loadSeq) return;
+            loadError = true;
+        } finally {
+            if (seq === loadSeq) {
+                isLoadingMore = false;
+                loadingFirst = false;
+                updateLoadHint();
+                rearmSentinel();
+            }
+        }
+    }
+
+    let filterDebounceTimers = {};
+    function onFilterChange(col, value) {
+        clearTimeout(filterDebounceTimers[col]);
+        filterDebounceTimers[col] = setTimeout(() => onFilterInput(col, value), 250);
+    }
+
+    function updateStats() {
+        const stats = document.getElementById('tableStats');
+        const serverMode = currentTable !== 'cash_flow';
+        const total = serverMode ? totalAll : tableData.length;
+        const shown = serverMode ? totalFiltered : filteredData.length;
+        if (total === shown) {
+            stats.innerHTML = `共 <b>${total}</b> 条记录`;
+        } else {
+            stats.innerHTML = `筛选结果 <b>${shown}</b> 条 / 共 <b>${total}</b> 条`;
+        }
+    }
+
+    // --- 列选择器 ---
+    // 内部字段（Unnamed:*、以下划线开头的 _amount/_direction 等）不展示给业务用户
+    function isInternalCol(c) {
+        const s = String(c);
+        if (s.startsWith('_') || s.startsWith('Unnamed:')) return true;
+        // 历史导入误产生的脏列名：纯数字/小数（如 4.5、149674.15），或数字开头的长编码（如 02164343CNYFC1644）
+        return /^[\d.\-]+$/.test(s) || /^\d[A-Za-z0-9]{9,}$/.test(s);
+    }
+
+    function getVisibleCols() {
+        return allColumns.filter(c => !isInternalCol(c) && !hiddenColumns.has(c));
+    }
+
+    function colSelectorLabel() {
+        const cols = allColumns.filter(c => !isInternalCol(c));
+        const shown = cols.filter(c => !hiddenColumns.has(c)).length;
+        return `列显示配置 (已选 ${shown}/${cols.length})`;
+    }
+
+    function renderColumnSelector() {
+        const container = document.getElementById('colSelector');
+        const cols = allColumns.filter(c => !isInternalCol(c));
+        container.innerHTML = `
+            <div class="col-pop" id="colPop">
+                <button type="button" class="col-pop-btn" onclick="toggleColPop(event)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span id="colPopLabel">${colSelectorLabel()}</span>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="col-pop-panel">
+                    ${cols.map(col => `
+                        <label class="col-checkbox">
+                            <input type="checkbox" ${hiddenColumns.has(col) ? '' : 'checked'} onchange="toggleColumn('${col}')">
+                            <span title="${col}">${col}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            </div>`;
+    }
+
+    function toggleColPop(e) {
+        e.stopPropagation();
+        document.getElementById('colPop').classList.toggle('open');
+    }
+
+    document.addEventListener('click', function(e) {
+        const pop = document.getElementById('colPop');
+        if (pop && !pop.contains(e.target)) pop.classList.remove('open');
+    });
+
+    function toggleColumn(col) {
+        if (hiddenColumns.has(col)) { hiddenColumns.delete(col); } 
+        else { hiddenColumns.add(col); }
+        renderTable();
+        saveColumnConfig();
+        const label = document.getElementById('colPopLabel');
+        if (label) label.textContent = colSelectorLabel();
+    }
+
+    // 金额类列识别：借方=支出(红)，贷方=收入(绿)，其余金额列仅等宽右对齐
+    function colKind(c) {
+        const s = String(c);
+        if (/借方/.test(s)) return 'out';
+        if (/贷方/.test(s)) return 'in';
+        if (/金额|余额|税额|价税合计|单价|合计/.test(s)) return 'num';
+        return '';
+    }
+
+    function cellClass(c, row) {
+        const kind = colKind(c);
+        if (!kind) return '';
+        let cls = 'num-cell';
+        const raw = row[c];
+        const val = parseFloat(String(raw == null ? '' : raw).replace(/[,，\s¥￥]/g, ''));
+        if (!isNaN(val) && val === 0) return cls + ' num-zero';
+        if (kind === 'out') return cls + ' num-out';
+        if (kind === 'in') return cls + ' num-in';
+        if (currentTable === 'bank_flow' && /交易金额|发生额|收付金额|^金额$/.test(String(c))) {
+            if (row._direction === '支出') cls += ' num-out';
+            else if (row._direction === '收入') cls += ' num-in';
+        }
+        return cls;
+    }
+
+    function saveColumnConfig() {
+        fetch('/api/save_view_column_config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                table_name: currentTable,
+                hidden_columns: Array.from(hiddenColumns)
+            })
+        });
+    }
+
+    // --- 表格渲染（分页） ---
+    function renderTable() {
+        const head = document.getElementById('tableHead');
+        const filterRow = document.getElementById('filterRow');
+        const body = document.getElementById('tableBody');
+        
+        const visibleCols = getVisibleCols();
+        const allChecked = filteredData.length > 0 && filteredData.every(row => selectedIds.has(String(row.id)));
+        
+        // 表头
+        head.innerHTML = `<th class="check-col"><input type="checkbox" class="row-checkbox" id="selectAll" ${allChecked ? 'checked' : ''} onchange="toggleSelectAll(this.checked)"></th><th class="link-col">关联项目</th>` +
+            visibleCols.map(c => `<th class="${colKind(c) ? 'num-cell' : ''}">${c}</th>`).join('') + '<th>操作</th>';
+        
+        // 筛选行
+        filterRow.innerHTML = '<th class="check-col"></th><th class="link-col"></th>' +
+            visibleCols.map(c => {
+                const val = columnFilters[c] || '';
+                return `<th><input class="filter-input" type="text" placeholder="筛选..." value="${val.replace(/"/g, '&quot;')}" oninput="onFilterChange('${c}', this.value)"></th>`;
+            }).join('') + '<th></th>';
+
+        renderBody();
+    }
+
+    function renderBody() {
+        const body = document.getElementById('tableBody');
+        const visibleCols = getVisibleCols();
+        body.innerHTML = filteredData.length > 0
+            ? buildRows(0, filteredData.length, visibleCols)
+            : `<tr><td class="empty-row" colspan="${visibleCols.length + 3}">暂无匹配记录</td></tr>`;
+        updateLoadHint();
+    }
+
+    function resetAndRenderRows() {
+        renderBody();
+        updateSelectAllState();
+    }
+
+    function buildRows(from, to, visibleCols) {
+        let html = '';
+        for (let i = from; i < to; i++) {
+            const row = filteredData[i];
+            if (!row) break;
+            const rowId = String(row.id);
+            const isChecked = selectedIds.has(rowId);
+            const checkCell = `<td class="check-col"><input type="checkbox" class="row-checkbox" ${isChecked ? 'checked' : ''} onchange="toggleRowSelect('${rowId}', this)"></td>`;
+            const cells = visibleCols.map(c => `<td class="${cellClass(c, row)}">${row[c] != null ? row[c] : ''}</td>`).join('');
+            const action = `<td style="white-space:nowrap;">
+                <button class="btn-edit" onclick="openEditModal('${rowId}')">编辑</button>
+                ${window.CAN_DELETE ? `<button class="btn-del"  onclick="deleteRow('${rowId}')">删除</button>` : ''}
+            </td>`;
+            html += `<tr class="${isChecked ? 'selected-row' : ''}" data-id="${rowId}">${checkCell}${renderLinkCell(row)}${cells}${action}</tr>`;
+        }
+        return html;
+    }
+
+    // 触底加载下一页（page + 1），追加到现有表格末尾
+    async function loadMore() {
+        if (isLoadingMore || !hasMore || currentTable === 'cash_flow') return;
+        const seq = loadSeq;
+        isLoadingMore = true;
+        loadError = false;
+        updateLoadHint();
+        try {
+            const r = await fetchPage(currentTable, currentPage + 1);
+            if (seq !== loadSeq) return;
+            const loadedIds = new Set(tableData.map(x => String(x.id)));
+            const fresh = r.items.filter(x => !loadedIds.has(String(x.id)));
+            const from = tableData.length;
+            tableData.push(...fresh);
+            filteredData = tableData;
+            applyPageMeta(r);
+            updateStats();
+            document.getElementById('tableBody').insertAdjacentHTML('beforeend', buildRows(from, tableData.length, getVisibleCols()));
+        } catch (e) {
+            if (seq !== loadSeq) return;
+            loadError = true;
+        } finally {
+            if (seq === loadSeq) {
+                isLoadingMore = false;
+                updateLoadHint();
+                if (!loadError) rearmSentinel();
+            }
+        }
+    }
+
+    function updateLoadHint() {
+        const hint = document.getElementById('loadMoreHint');
+        if (currentTable === 'cash_flow') {
+            hint.classList.remove('visible');
+            return;
+        }
+        hint.classList.remove('is-error');
+        hint.onclick = null;
+        if (isLoadingMore) {
+            hint.innerHTML = `<span class="load-spinner"></span>${loadingFirst ? '正在加载记录...' : '正在加载更多记录...'}`;
+            hint.classList.add('visible');
+        } else if (loadError) {
+            hint.textContent = '加载失败，点击重试';
+            hint.classList.add('visible', 'is-error');
+            hint.onclick = () => (tableData.length === 0 ? reloadFirstPage() : loadMore());
+        } else if (hasMore) {
+            hint.textContent = `已显示 ${tableData.length} / ${totalFiltered} 条，向下滚动加载更多`;
+            hint.classList.add('visible');
+        } else if (tableData.length > 0) {
+            hint.textContent = `已显示全部 ${totalFiltered} 条记录`;
+            hint.classList.add('visible');
+        } else {
+            hint.classList.remove('visible');
+        }
+    }
+
+    // --- 触底监听（IntersectionObserver） ---
+    function initScrollListener() {
+        const container = document.getElementById('tableContainer');
+        const sentinel = document.getElementById('loadSentinel');
+        scrollObserver = new IntersectionObserver(entries => {
+            if (entries.some(e => e.isIntersecting)) loadMore();
+        }, { root: container, rootMargin: '0px 0px 200px 0px' });
+        scrollObserver.observe(sentinel);
+    }
+
+    // 哨兵在内容追加后仍在可视区时不会再次触发，重新订阅以补发一次检测
+    function rearmSentinel() {
+        const sentinel = document.getElementById('loadSentinel');
+        if (!scrollObserver || !sentinel) return;
+        scrollObserver.unobserve(sentinel);
+        scrollObserver.observe(sentinel);
+    }
+
+    // 全选/取消全选（基于筛选后数据）
+    function toggleSelectAll(checked) {
+        if (checked) {
+            filteredData.forEach(row => selectedIds.add(String(row.id)));
+        } else {
+            selectedIds.clear();
+        }
+        resetAndRenderRows();
+        updateBatchBar();
+    }
+
+    function updateSelectAllState() {
+        const selectAll = document.getElementById('selectAll');
+        if (selectAll) {
+            selectAll.checked = filteredData.length > 0 && filteredData.every(r => selectedIds.has(String(r.id)));
+        }
+    }
+
+    // 单行选择/取消
+    function toggleRowSelect(id, checkbox) {
+        if (checkbox.checked) {
+            selectedIds.add(id);
+        } else {
+            selectedIds.delete(id);
+        }
+        // 更新行高亮
+        const row = checkbox.closest('tr');
+        if (row) row.classList.toggle('selected-row', checkbox.checked);
+        // 更新全选复选框状态
+        updateSelectAllState();
+        updateBatchBar();
+    }
+
+    // 清除选择
+    function clearSelection() {
+        selectedIds.clear();
+        renderTable();
+        updateBatchBar();
+    }
+
+    // 更新批量操作栏
+    function updateBatchBar() {
+        const bar = document.getElementById('batchBar');
+        const count = document.getElementById('batchCount');
+        count.textContent = selectedIds.size;
+        if (selectedIds.size > 0) {
+            bar.classList.add('active');
+        } else {
+            bar.classList.remove('active');
+        }
+    }
+
+    // 批量删除
+    async function batchDelete() {
+        const count = selectedIds.size;
+        if (count === 0) return;
+        if (!confirm(`确定要从数据库中永久删除选中的 ${count} 条记录吗？删除后无法撤销。`)) return;
+
+        try {
+            const res = await fetch('/api/batch_delete_records', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ table_name: currentTable, ids: Array.from(selectedIds) })
+            });
+            const result = await res.json();
+            if (result.success) {
+                let msg = `成功删除 ${result.deleted_count} 条记录`;
+                const blocked = result.blocked || [];
+                if (blocked.length) {
+                    const slots = Array.from(new Set(blocked.flatMap(b => b.slots || [])));
+                    msg += `\n\n跳过 ${blocked.length} 条已入槽记录（已保留，未删除）：\n` +
+                        slots.map(s => '· ' + s).join('\n') +
+                        '\n\n如需删除，请先在项目中解绑对应卡片。';
+                }
+                alert(msg);
+                selectedIds.clear();
+                updateBatchBar();
+                switchTable(currentTable);
+            } else {
+                alert(extractErrorMessage(result, '批量删除失败'));
+            }
+        } catch (e) {
+            alert('批量删除操作异常');
+        }
+    }
+
+    // 后端 error 字段可能是字符串，也可能是 {message, ...} 对象
+    function extractErrorMessage(result, fallback) {
+        const err = result && result.error;
+        if (!err) return fallback;
+        if (typeof err === 'string') return err;
+        return err.message || fallback;
+    }
+
+    async function deleteRow(id) {
+        if(!confirm('确定要从数据库中永久删除这条记录吗？删除后无法撤销。')) return;
+        
+        try {
+            const res = await fetch('/api/delete_record', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ table_name: currentTable, id: id })
+            });
+            const result = await res.json();
+            if(result.success) {
+                switchTable(currentTable); // 重新加载
+            } else { alert(extractErrorMessage(result, '删除失败')); }
+        } catch(e) { alert('删除操作异常'); }
+    }
+
+    // ─── 编辑记录弹窗逻辑 ────────────────────────────────────────
+
+    // 字段映射表：[elementId, 数据库列名, 是否仅限银行流水]
+    const EDIT_FIELD_MAP = [
+        ['editAmount',          '_amount',          true ],
+        ['editDirection',       '_direction',        true ],
+        ['editBalance',         '余额',              true ],
+        ['editCurrency',        '币种',              true ],
+        ['editCounterparty',    '对方户名',          false],
+        ['editOppositeAccount', '对方账号',          false],
+        ['editOppositeBank',    '对方开户机构',      false],
+        ['editAccountNo',       '账号',              false],
+        ['editAccountName',     '账户名称',          false],
+        ['editTxTime',          '交易时间',          false],
+        ['editSource',          '_source',           false],
+        ['editSummary',         '摘要',              false],
+        ['editRemark',          '备注',              false],
+    ];
+
+    function openEditModal(rowId) {
+        const row = tableData.find(r => String(r.id) === String(rowId));
+        if (!row) { alert('找不到该行数据，请刷新后重试'); return; }
+
+        const isBankFlow = currentTable === 'bank_flow';
+        document.getElementById('editRowId').value     = rowId;
+        document.getElementById('editTableName').value = currentTable;
+        document.getElementById('editBankSection').style.display = isBankFlow ? '' : 'none';
+        document.getElementById('editModalSubtitle').textContent =
+            `表: ${currentTable}  |  行 ID: ${rowId}  |  仅填写需要修改的字段`;
+
+        // 预填所有字段
+        EDIT_FIELD_MAP.forEach(([elId, colName, bankOnly]) => {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (bankOnly && !isBankFlow) return;
+            // select 元素：尝试匹配 option value
+            if (el.tagName === 'SELECT') {
+                const val = row[colName] || '';
+                el.value = [...el.options].some(o => o.value === val) ? val : '';
+            } else {
+                el.value = row[colName] != null ? row[colName] : '';
+            }
+        });
+
+        document.getElementById('editErrorMsg').style.display = 'none';
+        document.getElementById('editRecordModal').classList.add('active');
+    }
+
+    function closeEditModal() {
+        document.getElementById('editRecordModal').classList.remove('active');
+    }
+
+    async function submitEdit() {
+        const rowId     = document.getElementById('editRowId').value;
+        const tableName = document.getElementById('editTableName').value;
+        const btn       = document.getElementById('btnSubmitEdit');
+        const errEl     = document.getElementById('editErrorMsg');
+        const isBankFlow = tableName === 'bank_flow';
+
+        // 收集有变更的字段（与 tableData 原值对比）
+        const origRow = tableData.find(r => String(r.id) === String(rowId)) || {};
+        const fields = {};
+
+        EDIT_FIELD_MAP.forEach(([elId, colName, bankOnly]) => {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (bankOnly && !isBankFlow) return;
+            const newVal = el.value.trim !== undefined ? el.value.trim() : el.value;
+            if (newVal === '' || newVal === null) return;   // 空字段跳过（保持原值）
+            // 数字类型安全转换
+            if (el.type === 'number') {
+                const num = parseFloat(newVal);
+                if (!isNaN(num) && num >= 0) fields[colName] = String(num);
+            } else {
+                fields[colName] = newVal;
+            }
+        });
+
+        if (Object.keys(fields).length === 0) {
+            errEl.textContent = '没有任何修改内容'; errEl.style.display = 'block'; return;
+        }
+
+        btn.disabled = true;
+        errEl.style.display = 'none';
+        try {
+            const res = await fetch('/api/update_record', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ table: tableName, rowid: rowId, fields })
+            });
+            const result = await res.json();
+            if (result.success) {
+                const idx = tableData.findIndex(r => String(r.id) === String(rowId));
+                if (idx !== -1) {
+                    Object.assign(tableData[idx], fields);
+                    // 同步中文借贷列的内存数据
+                    if ((fields['_amount'] || fields['_direction']) && isBankFlow) {
+                        const dir = fields['_direction'] || tableData[idx]['_direction'] || '';
+                        const amt = fields['_amount']    || tableData[idx]['_amount']    || '';
+                        if (dir.includes('收入')) {
+                            tableData[idx]['贷方发生额(收入)'] = amt;
+                            tableData[idx]['借方发生额(支取)'] = '';
+                        } else if (dir.includes('支出')) {
+                            tableData[idx]['借方发生额(支取)'] = amt;
+                            tableData[idx]['贷方发生额(收入)'] = '';
+                        }
+                    }
+                }
+                applyFilters();
+                closeEditModal();
+            } else {
+                errEl.textContent = result.error || '保存失败'; errEl.style.display = 'block';
+            }
+        } catch (e) {
+            errEl.textContent = '网络异常：' + e.message; errEl.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // ─── 重复数据区块逻辑 ────────────────────────────────────────
+
+    let _dupBodyOpen = false;
+
+    async function loadDupSection(tableName) {
+        const section = document.getElementById('dupSection');
+        // 仅在发票页签显示
+        if (tableName !== 'in_invoice' && tableName !== 'out_invoice') {
+            section.classList.remove('visible');
+            return;
+        }
+        section.classList.add('visible');
+        document.getElementById('dupTableWrap').innerHTML =
+            '<div class="dup-empty">加载中...</div>';
+
+        try {
+            const res  = await fetch(`/api/get_duplicate_records/${tableName}`);
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error || '加载失败');
+
+            const records = data.records || [];
+            const columns = data.columns || [];
+
+            document.getElementById('dupCount').textContent = records.length;
+            document.getElementById('dupHeaderTitle').textContent =
+                records.length > 0
+                    ? `导入时检测到的重复数据（共 ${records.length} 条，已跳过未入库）`
+                    : '导入时检测到的重复数据';
+
+            if (records.length === 0) {
+                document.getElementById('dupTableWrap').innerHTML =
+                    '<div class="dup-empty">暂无重复数据记录</div>';
+                document.getElementById('dupMetaText').textContent = '';
+                return;
+            }
+
+            // 重点显示列：过滤内部字段，最多展示 12 列
+            const showCols = columns.slice(0, 12);
+            const thead = showCols.map(c => `<th>${c}</th>`).join('') +
+                          '<th>导入时间</th><th>来源文件</th>';
+            const tbody = records.map(r => {
+                const cells = showCols.map(c =>
+                    `<td>${r[c] != null ? String(r[c]) : ''}</td>`
+                ).join('');
+                return `<tr>${cells}<td>${r._dup_imported_at || ''}</td><td>${r._dup_filename || ''}</td></tr>`;
+            }).join('');
+
+            document.getElementById('dupTableWrap').innerHTML =
+                `<table class="dup-table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>`;
+
+            const earliest = records[records.length - 1]._dup_imported_at || '';
+            document.getElementById('dupMetaText').textContent =
+                `最早一条记录来自 ${earliest}，点击"清空记录"可移除所有重复记录快照`;
+        } catch (e) {
+            document.getElementById('dupTableWrap').innerHTML =
+                `<div class="dup-empty" style="color:#dc3545;">加载失败：${e.message}</div>`;
+        }
+    }
+
+    function toggleDupBody() {
+        _dupBodyOpen = !_dupBodyOpen;
+        document.getElementById('dupBody').style.display = _dupBodyOpen ? 'block' : 'none';
+        document.getElementById('dupToggleText').textContent  = _dupBodyOpen ? '收起' : '展开查看';
+    }
+
+    async function clearDupRecords() {
+        if (!confirm('确认清空该表的所有重复记录快照？此操作不影响已入库的正式数据。')) return;
+        try {
+            const res    = await fetch(`/api/clear_duplicate_records/${currentTable}`, { method: 'POST' });
+            const result = await res.json();
+            if (result.success) {
+                await loadDupSection(currentTable);
+                // 清空后收起区块
+                _dupBodyOpen = false;
+                document.getElementById('dupBody').style.display = 'none';
+                document.getElementById('dupToggleText').textContent = '展开查看';
+            } else {
+                alert(result.error || '清空失败');
+            }
+        } catch (e) {
+            alert('操作异常：' + e.message);
+        }
+    }
+
+    window.onload = () => {
+        initScrollListener();
+        switchTable('bank_flow');
+    };
+
+    // ═══════════════════════════════════════════
+    // 手工录入逻辑
+    // ═══════════════════════════════════════════
+
+    // 各表的中文名称与说明
+    const TABLE_LABELS = {
+        bank_flow:   { name: '银行流水', notice: '录入后系统将自动识别收支方向（_direction）和标准金额（_amount），无需手动填写内部字段。' },
+        in_invoice:  { name: '进项发票', notice: '录入后将作为进项发票参与对账。销方名称、金额等为核心字段，建议必填。' },
+        out_invoice: { name: '销项发票', notice: '录入后将作为销项发票参与对账。购买方名称、金额等为核心字段，建议必填。' }
+    };
+
+    // 各表优先展示的核心字段（放在表单前排）
+    const PRIORITY_COLS = {
+        bank_flow:   ['交易时间', '对方户名', '对方账号', '借方发生额(支取)', '贷方发生额(收入)', '余额', '摘要', '备注'],
+        in_invoice:  ['开票日期', '发票号码', '销方名称', '销方识别号', '购买方名称', '货物或应税劳务名称', '金额', '税率', '税额', '价税合计', '备注'],
+        out_invoice: ['开票日期', '发票号码', '购买方名称', '购方识别号', '销方名称', '货物或应税劳务名称', '金额', '税率', '税额', '价税合计', '备注']
+    };
+
+    let modalColumns = [];
+
+    async function openAddModal() {
+        if (currentTable === 'cash_flow') {
+            openCashEntryModal(null);
+            return;
+        }
+        const modal = document.getElementById('addRecordModal');
+        const title = document.getElementById('modalTitle');
+        const notice = document.getElementById('modalNotice');
+        const container = document.getElementById('entryFormContainer');
+        const btn = document.getElementById('btnSubmitRecord');
+
+        const label = TABLE_LABELS[currentTable] || { name: currentTable, notice: '' };
+        title.textContent = `手工录入 — ${label.name}`;
+        notice.textContent = label.notice;
+        container.innerHTML = '<div class="form-loading">正在加载字段定义...</div>';
+        btn.disabled = true;
+        modal.classList.add('open');
+
+        try {
+            const res = await fetch(`/api/get_table_columns/${currentTable}`);
+            const result = await res.json();
+            if (!result.success) throw new Error(result.error || '加载字段失败');
+
+            modalColumns = result.columns;
+            renderEntryForm(modalColumns);
+            btn.disabled = false;
+        } catch (e) {
+            container.innerHTML = `<div class="form-loading" style="color:#dc3545;">加载字段失败：${e.message}</div>`;
+        }
+    }
+
+    function renderEntryForm(columns) {
+        const priority = PRIORITY_COLS[currentTable] || [];
+
+        // 判断是否为"宽字段"（备注、摘要等）
+        const wideFields = new Set(['备注', '摘要', '货物或应税劳务名称', '规格型号']);
+
+        // ── 银行流水：用简化的收/付金额控件替代两个原始金额列 ──
+        // 原始双列（借方/贷方）隐藏，由简化控件生成 _manual_type + _manual_amount
+        const BANK_AMOUNT_COLS = new Set(['借方发生额(支取)', '贷方发生额(收入)']);
+        const isBankFlow = currentTable === 'bank_flow';
+
+        let extraHtml = '';
+        if (isBankFlow) {
+            extraHtml = `
+                <div class="form-group" style="grid-column:1/-1;">
+                    <label>收付类型 <span style="color:#f87171;">*</span></label>
+                    <div style="display:flex;gap:10px;margin-top:4px;">
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400;">
+                            <input type="radio" name="_manual_type" value="income" id="type_income" style="accent-color:#34d399;">
+                            <span style="color:#34d399;font-weight:600;">收款（贷方）</span>
+                        </label>
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400;">
+                            <input type="radio" name="_manual_type" value="expense" id="type_expense" style="accent-color:#f87171;">
+                            <span style="color:#f87171;font-weight:600;">付款（借方）</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="field__manual_amount">金额 <span style="color:#f87171;">*</span></label>
+                    <input type="number" id="field__manual_amount" name="_manual_amount"
+                           placeholder="请输入金额（正数）" min="0" step="0.01">
+                </div>
+            `;
+        }
+
+        // 优先字段 + 其余字段（去重），银行流水跳过双原始金额列
+        const ordered = [
+            ...priority.filter(c => columns.includes(c) && !(isBankFlow && BANK_AMOUNT_COLS.has(c))),
+            ...columns.filter(c => !priority.includes(c) && !(isBankFlow && BANK_AMOUNT_COLS.has(c)))
+        ];
+
+        const fields = ordered.map(col => {
+            const isWide = wideFields.has(col);
+            // 交易时间给 date 类型提示
+            const inputType = (col === '交易时间' || col === '记账日期') ? 'date' : 'text';
+            const placeholder = (col === '交易时间' || col === '记账日期')
+                ? 'YYYY-MM-DD'
+                : `请输入 ${col}`;
+            return `
+                <div class="form-group${isWide ? ' full-width' : ''}">
+                    <label for="field_${col}">${col}</label>
+                    <input type="${inputType}" id="field_${col}" name="${col}" placeholder="${placeholder}">
+                </div>
+            `;
+        }).join('');
+
+        document.getElementById('entryFormContainer').innerHTML =
+            `<div class="entry-form">${extraHtml}${fields}</div>`;
+    }
+
+    function closeAddModal() {
+        document.getElementById('addRecordModal').classList.remove('open');
+        modalColumns = [];
+    }
+
+    function handleOverlayClick(e) {
+        if (e.target === document.getElementById('addRecordModal')) {
+            closeAddModal();
+        }
+    }
+
+    async function submitRecord() {
+        const btn = document.getElementById('btnSubmitRecord');
+        if (btn.disabled) return;
+
+        // 收集表单数据
+        const record = {};
+        modalColumns.forEach(col => {
+            const input = document.getElementById(`field_${col}`);
+            if (input && input.value.trim() !== '') {
+                record[col] = input.value.trim();
+            }
+        });
+
+        // 银行流水：收集简化收付控件
+        if (currentTable === 'bank_flow') {
+            const typeEl   = document.querySelector('input[name="_manual_type"]:checked');
+            const amountEl = document.getElementById('field__manual_amount');
+            if (!typeEl) {
+                alert('请选择收款或付款类型');
+                return;
+            }
+            if (!amountEl || !amountEl.value.trim()) {
+                alert('请填写金额');
+                return;
+            }
+            const amt = parseFloat(amountEl.value.trim());
+            if (isNaN(amt) || amt <= 0) {
+                alert('金额必须为正数');
+                return;
+            }
+            record['_manual_type']   = typeEl.value;
+            record['_manual_amount'] = amountEl.value.trim();
+        }
+
+        if (Object.keys(record).length === 0) {
+            alert('请至少填写一个字段');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = '录入中...';
+
+        try {
+            const res = await fetch('/api/manual_insert_record', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ table_name: currentTable, record })
+            });
+            const result = await res.json();
+            if (result.success) {
+                closeAddModal();
+                await switchTable(currentTable); // 刷新表格数据
+                // 短暂提示
+                const stats = document.getElementById('tableStats');
+                const old = stats.innerHTML;
+                stats.innerHTML = '<span style="color:#198754;font-weight:600;">记录已成功录入</span>';
+                setTimeout(() => { updateStats(); }, 2000);
+            } else {
+                alert(result.error || '录入失败，请检查数据后重试');
+            }
+        } catch (e) {
+            alert('录入操作异常，请稍后重试');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '确认录入';
+        }
+    }
+
+    // ═══════════════════════════════════════════
+    // 现金记录（cash_flow）Tab 专用逻辑
+    // 与其他表不同：cash_flow 走独立的 /api/cash_flow CRUD 接口，而不是
+    // 上面通用的 /api/get_data、/api/manual_insert_record、/api/update_record、
+    // /api/delete_record —— 因为后端在 cash_flow 专用接口里加了"已指派到
+    // 项目槽位则禁止改资金流向 / 禁止删除"的校验（见 routes/api.py 中
+    // update_cash_flow / delete_cash_flow 的注释）。复用通用接口会绕过这层
+    // 保护，重新引入"槽位里残留指向已删除/改向记录的悬空引用"的静默错误。
+    // ═══════════════════════════════════════════
+
+    const CASH_FLOW_COLUMNS = ['entry_date', 'direction', 'amount', 'counterparty', 'remark', 'entered_by', 'attach_status'];
+    const CASH_FLOW_COL_LABELS = {
+        entry_date: '记录日期', direction: '资金流向', amount: '金额', counterparty: '对方名称',
+        remark: '备注', entered_by: '录入人', attach_status: '入槽状态'
+    };
+
+    let cashFlowData = [];
+    let cashFlowFiltered = [];
+    let cashFlowFilters = {};
+
+    async function loadCashFlowTable() {
+        document.getElementById('colSelector').style.display = 'none';
+        document.getElementById('batchBar').classList.remove('active');
+
+        try {
+            const res = await fetch('/api/cash_flow');
+            const result = await res.json();
+            if (!result.success) throw new Error(result.error || '加载失败');
+
+            cashFlowData = (result.data || []).map(r => {
+                const slotLabel = r.attached_slot === 'slot_bank_pay' ? '采购付款' : (r.attached_slot === 'slot_bank_receive' ? '销售收款' : '');
+                return {
+                    ...r,
+                    attach_status: r.is_attached ? `已指派 · ${r.attached_project_name || ''}（${slotLabel}）` : '未指派'
+                };
+            });
+            cashFlowFilters = {};
+            tableData = cashFlowData;       // 兼容 updateStats() 读取 tableData.length
+            applyCashFilters();
+            updateStats();
+            renderCashFlowTable();
+        } catch (e) {
+            document.getElementById('tableHead').innerHTML = '';
+            document.getElementById('filterRow').innerHTML = '';
+            document.getElementById('tableBody').innerHTML =
+                `<tr><td style="text-align:center;color:#dc3545;padding:20px;">加载失败：${e.message}</td></tr>`;
+        }
+    }
+
+    function renderCashFlowTable() {
+        const head = document.getElementById('tableHead');
+        const filterRow = document.getElementById('filterRow');
+        const body = document.getElementById('tableBody');
+
+        head.innerHTML = '<th></th><th class="link-col">关联项目</th>' + CASH_FLOW_COLUMNS.map(c => `<th class="${c === 'amount' ? 'num-cell' : ''}">${CASH_FLOW_COL_LABELS[c]}</th>`).join('') + '<th>操作</th>';
+        filterRow.innerHTML = '<th></th><th class="link-col"></th>' + CASH_FLOW_COLUMNS.map(c => {
+            const val = cashFlowFilters[c] || '';
+            return `<th><input class="filter-input" type="text" placeholder="筛选..." value="${val.replace(/"/g, '&quot;')}" oninput="onCashFlowFilterChange('${c}', this.value)"></th>`;
+        }).join('') + '<th></th>';
+
+        if (cashFlowFiltered.length === 0) {
+            body.innerHTML = `<tr><td colspan="${CASH_FLOW_COLUMNS.length + 3}" style="text-align:center;color:#999;padding:24px;">暂无现金记录</td></tr>`;
+            document.getElementById('loadMoreHint').classList.remove('visible');
+            return;
+        }
+
+        body.innerHTML = cashFlowFiltered.map(row => {
+            const amountCls = row.direction === '支出' ? 'num-out' : 'num-in';
+            const cells = CASH_FLOW_COLUMNS.map(c => {
+                if (c === 'amount') {
+                    return `<td class="num-cell ${amountCls}">¥${Math.abs(parseFloat(row.amount || 0)).toFixed(2)}</td>`;
+                }
+                if (c === 'attach_status') {
+                    return `<td style="color:${row.is_attached ? '#0d6efd' : '#999'};">${row.attach_status}</td>`;
+                }
+                return `<td>${row[c] != null ? row[c] : ''}</td>`;
+            }).join('');
+            const action = `<td style="white-space:nowrap;">
+                <button class="btn-edit" onclick="openCashEntryModal('${row.id}')">编辑</button>
+                <button class="btn-del" onclick="deleteCashFlowRow('${row.id}')">删除</button>
+            </td>`;
+            return `<tr><td></td>${renderLinkCell(row)}${cells}${action}</tr>`;
+        }).join('');
+
+        document.getElementById('loadMoreHint').classList.remove('visible');
+    }
+
+    function applyCashFilters() {
+        const keys = Object.keys(cashFlowFilters);
+        cashFlowFiltered = cashFlowData.filter(row => {
+            if (linkFilter && row.linked_status !== linkFilter) return false;
+            return keys.every(k => String(row[k] || '').toLowerCase().includes(cashFlowFilters[k].toLowerCase()));
+        });
+        filteredData = cashFlowFiltered;
+    }
+
+    let cashFlowFilterTimers = {};
+    function onCashFlowFilterChange(col, value) {
+        clearTimeout(cashFlowFilterTimers[col]);
+        cashFlowFilterTimers[col] = setTimeout(() => {
+            if (value.trim() === '') { delete cashFlowFilters[col]; } else { cashFlowFilters[col] = value.trim(); }
+            applyCashFilters();
+            updateStats();
+            renderCashFlowTable();
+        }, 250);
+    }
+
+    function openCashEntryModal(rowId) {
+        const modal = document.getElementById('cashEntryModal');
+        const title = document.getElementById('cashEntryModalTitle');
+        const errEl = document.getElementById('cashEntryErrorMsg');
+        errEl.style.display = 'none';
+
+        if (rowId) {
+            const row = cashFlowData.find(r => String(r.id) === String(rowId));
+            if (!row) { alert('找不到该记录，请刷新后重试'); return; }
+            title.textContent = '编辑现金记录';
+            document.getElementById('cashEntryId').value = row.id;
+            document.getElementById('cashEntryDate').value = row.entry_date || '';
+            document.getElementById('cashEntryDirection').value = row.direction || '支出';
+            document.getElementById('cashEntryDirection').disabled = !!row.is_attached;
+            document.getElementById('cashEntryAmount').value = Math.abs(parseFloat(row.amount || 0)) || '';
+            document.getElementById('cashEntryCounterparty').value = row.counterparty || '';
+            document.getElementById('cashEntryRemark').value = row.remark || '';
+            if (row.is_attached) {
+                errEl.textContent = `该记录已指派到项目「${row.attached_project_name}」，资金流向不可修改；如需删除请先在项目看板中解绑。`;
+                errEl.style.color = '#b45309';
+                errEl.style.display = 'block';
+            }
+        } else {
+            title.textContent = '添加现金记录';
+            document.getElementById('cashEntryId').value = '';
+            document.getElementById('cashEntryDate').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('cashEntryDirection').value = '支出';
+            document.getElementById('cashEntryDirection').disabled = false;
+            document.getElementById('cashEntryAmount').value = '';
+            document.getElementById('cashEntryCounterparty').value = '';
+            document.getElementById('cashEntryRemark').value = '';
+        }
+
+        modal.classList.add('open');
+    }
+
+    function closeCashEntryModal() {
+        document.getElementById('cashEntryModal').classList.remove('open');
+    }
+
+    async function submitCashEntry() {
+        const btn = document.getElementById('btnSubmitCashEntry');
+        const errEl = document.getElementById('cashEntryErrorMsg');
+        const id = document.getElementById('cashEntryId').value;
+        const entry_date = document.getElementById('cashEntryDate').value;
+        const direction = document.getElementById('cashEntryDirection').value;
+        const amount = parseFloat(document.getElementById('cashEntryAmount').value);
+        const counterparty = document.getElementById('cashEntryCounterparty').value.trim();
+        const remark = document.getElementById('cashEntryRemark').value.trim();
+
+        const showError = (msg) => { errEl.textContent = msg; errEl.style.color = '#ef4444'; errEl.style.display = 'block'; };
+
+        if (!entry_date) { showError('请填写记录日期'); return; }
+        if (!amount || amount <= 0) { showError('请填写有效的金额'); return; }
+
+        const payload = { entry_date, direction, amount, counterparty, remark };
+
+        btn.disabled = true;
+        try {
+            const url = id ? `/api/cash_flow/${id}` : '/api/cash_flow';
+            const method = id ? 'PUT' : 'POST';
+            const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const result = await res.json();
+            if (result.success) {
+                closeCashEntryModal();
+                await loadCashFlowTable();
+            } else {
+                showError(result.error || '保存失败');
+            }
+        } catch (e) {
+            showError('网络异常：' + e.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function deleteCashFlowRow(rowId) {
+        if (!confirm('确定要永久删除这条现金记录吗？删除后无法撤销。')) return;
+        try {
+            const res = await fetch(`/api/cash_flow/${rowId}`, { method: 'DELETE' });
+            const result = await res.json();
+            if (result.success) {
+                await loadCashFlowTable();
+            } else {
+                alert(result.error || '删除失败');
+            }
+        } catch (e) {
+            alert('删除操作异常：' + e.message);
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <meta charset="UTF-8">
+    <title>{{ brand.app_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        :root { color-scheme: light; }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html { background: #F5F5F7; }
+
+        body {
+            background: #F5F5F7;
+            font-family: 'Inter', 'Geist', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            min-height: 100vh;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 32px;
+        }
+
+        /* ---------- Header ---------- */
+        .page-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .page-title {
+            font-size: 24px;
+            line-height: 32px;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: #0f172a;
+        }
+
+        .page-subtitle {
+            font-size: 12px;
+            line-height: 16px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        .user-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .user-name {
+            font-size: 12px;
+            font-weight: 500;
+            color: #475569;
+            margin-right: 4px;
+        }
+
+        .btn-ghost {
+            display: inline-flex;
+            align-items: center;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+            font-family: inherit;
+            font-size: 12px;
+            line-height: 16px;
+            border-radius: 8px;
+            padding: 6px 12px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .btn-ghost:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+        /* ---------- 横向分段控制器 ---------- */
+        .seg-wrap { margin-top: 20px; overflow-x: auto; }
+
+        .seg {
+            display: inline-flex;
+            gap: 4px;
+            padding: 4px;
+            background: rgba(226, 232, 240, 0.6);
+            border: 1px solid rgba(226, 232, 240, 0.5);
+            border-radius: 12px;
+        }
+
+        .seg-item {
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+            padding: 8px 16px;
+            font-size: 12px;
+            line-height: 16px;
+            font-weight: 500;
+            color: #475569;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.15s;
+        }
+
+        .seg-item:hover { color: #0f172a; }
+
+        .seg-item.active {
+            background: #ffffff;
+            color: #0f172a;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+
+        /* ---------- 双列 Bento ---------- */
+        .modules-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 24px;
+            margin-top: 24px;
+        }
+
+        @media (max-width: 768px) {
+            .container { padding: 20px 16px; }
+            .modules-row { grid-template-columns: 1fr; }
+        }
+
+        .upload-section {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: #ffffff;
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+            padding: 24px;
+            transition: box-shadow 0.2s;
+        }
+
+        .upload-section:hover { box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08); }
+
+        .upload-section form { display: flex; flex-direction: column; flex: 1; }
+
+        /* 主体徽章 */
+        .module-badge {
+            align-self: flex-start;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            line-height: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        /* 主体主题色：由业务主体配置的 theme 决定，卡片内元素统一读取这些变量 */
+        .t-blue    { --t-soft: #eff6ff; --t-ink: #1d4ed8; --t-line: rgba(191, 219, 254, 0.8); --t-main: #2563eb; --t-hover: #1d4ed8; --t-zone: #60a5fa; --t-zone-bg: rgba(239, 246, 255, 0.4); --t-icon: #3b82f6; }
+        .t-emerald { --t-soft: #ecfdf5; --t-ink: #047857; --t-line: rgba(167, 243, 208, 0.8); --t-main: #059669; --t-hover: #047857; --t-zone: #34d399; --t-zone-bg: rgba(236, 253, 245, 0.4); --t-icon: #10b981; }
+        .t-violet  { --t-soft: #f5f3ff; --t-ink: #6d28d9; --t-line: rgba(221, 214, 254, 0.8); --t-main: #7c3aed; --t-hover: #6d28d9; --t-zone: #a78bfa; --t-zone-bg: rgba(245, 243, 255, 0.4); --t-icon: #8b5cf6; }
+        .t-amber   { --t-soft: #fffbeb; --t-ink: #b45309; --t-line: rgba(253, 230, 138, 0.8); --t-main: #d97706; --t-hover: #b45309; --t-zone: #fbbf24; --t-zone-bg: rgba(255, 251, 235, 0.4); --t-icon: #f59e0b; }
+
+        .module-badge { background: var(--t-soft); color: var(--t-ink); border: 1px solid var(--t-line); }
+
+        .module-head {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+
+        .module-head .module-badge { margin-bottom: 0; }
+
+        .module-fullname {
+            font-size: 12px;
+            line-height: 16px;
+            color: #64748b;
+        }
+
+        .module-currency {
+            font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--t-ink);
+            opacity: 0.8;
+        }
+
+        .badge-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--t-main);
+            animation: dot-pulse 2s ease-in-out infinite;
+        }
+
+        .empty-entities {
+            grid-column: 1 / -1;
+            padding: 48px 24px;
+            text-align: center;
+            font-size: 13px;
+            color: #64748b;
+            background: #ffffff;
+            border: 1px dashed #cbd5e1;
+            border-radius: 16px;
+        }
+
+        .brand-logo {
+            width: 40px;
+            height: 40px;
+            flex: none;
+            object-fit: contain;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+        }
+
+        .brand-row { display: flex; align-items: center; gap: 12px; }
+
+        @keyframes dot-pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.8); }
+        }
+
+        /* Radio Group */
+        .radio-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 20px;
+        }
+
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+        }
+
+        .radio-group input[type="radio"] {
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+            accent-color: var(--t-main, #2563eb);
+        }
+
+        /* 最后导入时间 */
+        .last-record-block {
+            background: #f8fafc;
+            border: 1px solid #f1f5f9;
+            border-radius: 12px;
+            padding: 16px;
+            margin: 16px 0;
+        }
+
+        .last-record-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+
+        .last-record-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 3px 0;
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .last-record-row span {
+            font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-weight: 500;
+            color: #334155;
+        }
+
+        /* Dropzone */
+        .file-input-wrapper { flex: 1; display: flex; }
+
+        .file-input-label {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 24px;
+            border: 2px dashed #e2e8f0;
+            border-radius: 12px;
+            background: rgba(248, 250, 252, 0.5);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .file-input-label svg { color: #94a3b8; transition: color 0.15s; }
+        .file-input-label span { font-size: 12px; line-height: 16px; font-weight: 500; color: #64748b; word-break: break-all; }
+
+        .file-input-label:hover, .file-input-label.dragover { border-color: var(--t-zone); background: var(--t-zone-bg); }
+        .file-input-label:hover svg, .file-input-label.dragover svg { color: var(--t-icon); }
+
+        input[type="file"] { display: none; }
+
+        /* 主按钮 */
+        .btn-primary {
+            width: 100%;
+            margin-top: 16px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 12px;
+            background: var(--t-main, #2563eb);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 14px;
+            line-height: 20px;
+            font-weight: 500;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-primary:hover { background: var(--t-hover, #1d4ed8); }
+        .btn-primary:active { transform: scale(0.99); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-clean { display: none; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .badge-dot { animation: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header class="page-header">
+        <div class="brand-row">
+            {% if brand.logo_url %}
+            <img class="brand-logo" src="{{ brand.logo_url }}" alt="{{ brand.app_name }} Logo">
+            {% endif %}
+            <div>
+                <h1 class="page-title">{{ brand.app_name }}</h1>
+                {% if brand.app_subtitle %}<p class="page-subtitle">{{ brand.app_subtitle }}</p>{% endif %}
+            </div>
+        </div>
+        <div class="user-bar" id="userBar">
+            <span class="user-name" id="pageUsername"></span>
+            <a href="/settings" id="sysSettings" class="btn-ghost">系统设置</a>
+            <button type="button" onclick="doLogout()" class="btn-ghost">退出登录</button>
+        </div>
+    </header>
+    <script>
+    // 页面初始化：先确认登录与角色，再决定是否加载导入模块的数据接口，
+    // 避免销售角色对已被后端拦截的导入相关接口发出无意义请求。
+    window.__initImportHubUI = (async function() {
+        const res = await fetch('/api/auth/me').then(r => r.json()).catch(() => null);
+        if (!res || !res.success) { window.location.href = '/login'; return null; }
+        document.getElementById('pageUsername').textContent = res.user.username;
+        // 销售角色无数据导入权限：隐藏导入卡片与「导入数据查询记录」入口
+        if (res.user.role === 'sales') {
+            const importRow = document.getElementById('importModulesRow');
+            if (importRow) importRow.style.display = 'none';
+            const navView = document.getElementById('navViewLink');
+            if (navView) navView.style.display = 'none';
+        }
+        return res.user;
+    })();
+    async function doLogout() {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+    }
+    </script>
+
+    <!-- ===== 横向页面切换分段控制器 ===== -->
+    <div class="seg-wrap">
+        <nav class="seg" aria-label="页面切换">
+            <a href="/" class="seg-item active" aria-current="page">📥 数据导入中心</a>
+            <a href="/dashboard" class="seg-item">📊 财务数据仪表板</a>
+            <a href="/view2" class="seg-item">📑 数据对账汇总</a>
+            <a href="/project_canvas" class="seg-item">📑 数据对账平台</a>
+            <a href="/view" class="seg-item" id="navViewLink">🗂 导入数据查询记录</a>
+        </nav>
+    </div>
+
+    <!-- ===== 双列导入模块 ===== -->
+    <div class="modules-row" id="importModulesRow">
+        {% for e in entities %}
+        <div class="upload-section t-{{ e.theme }}" data-entity="{{ e.code }}">
+            <div class="module-head">
+                <div class="module-badge">
+                    <span class="badge-dot"></span>
+                    {{ e.short_name }}
+                    <span class="module-currency">{{ e.currency }}</span>
+                </div>
+                {% if e.full_name %}<div class="module-fullname">{{ e.full_name }}</div>{% endif %}
+            </div>
+            <form id="uploadForm_{{ e.code }}">
+                <input type="hidden" name="source" value="{{ e.code }}">
+                <div class="radio-group">
+                    <label><input type="radio" name="table_type" value="bank_flow" checked> 银行流水</label>
+                    <label><input type="radio" name="table_type" value="in_invoice"> 进项发票</label>
+                    <label><input type="radio" name="table_type" value="out_invoice"> 销项发票</label>
+                </div>
+
+                <div class="last-record-block">
+                    <div class="last-record-title">最后导入时间</div>
+                    <div class="last-record-row">银行流水<span id="lastTime_{{ e.code }}_bank_flow">加载中...</span></div>
+                    <div class="last-record-row">进项发票<span id="lastTime_{{ e.code }}_in_invoice">加载中...</span></div>
+                    <div class="last-record-row">销项发票<span id="lastTime_{{ e.code }}_out_invoice">加载中...</span></div>
+                </div>
+
+                <div class="file-input-wrapper">
+                    <label for="fileInput_{{ e.code }}" class="file-input-label" data-zone="{{ e.code }}">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span id="fileLabel_{{ e.code }}">选择 Excel / CSV 文件 (.xlsx/.xls/.csv) 或拖拽至此</span>
+                    </label>
+                    <input type="file" id="fileInput_{{ e.code }}" name="file" accept=".xlsx, .xls, .csv">
+                </div>
+
+                <button type="button" class="btn-primary" data-source="{{ e.code }}">开始智能解析</button>
+            </form>
+        </div>
+        {% else %}
+        <div class="empty-entities">
+            当前没有启用的业务主体。请管理员前往「系统设置」添加或启用业务主体后再导入数据。
+        </div>
+        {% endfor %}
+    </div>
+
+    <button class="btn-clean" onclick="handleDeduplicate()" style="display: none;">银行流水去重</button>
+</div>
+
+<script>
+    const DEFAULT_FILE_LABEL = '选择 Excel / CSV 文件 (.xlsx/.xls/.csv) 或拖拽至此';
+    const ENTITY_CODES = {{ entities | map(attribute='code') | list | tojson }};
+    const TABLE_TYPES = ['bank_flow', 'in_invoice', 'out_invoice'];
+
+    // ── 最后导入时间（按业务主体） ───────────────────────────
+    async function loadLastRecordTimes(code) {
+        try {
+            const res = await fetch('/api/get_last_record_times_by_source/' + encodeURIComponent(code));
+            const result = await res.json();
+            if (!result.success) throw new Error('failed');
+            TABLE_TYPES.forEach(t => {
+                document.getElementById(`lastTime_${code}_${t}`).textContent = result.data[t] || '暂无数据';
+            });
+        } catch (error) {
+            TABLE_TYPES.forEach(t => {
+                document.getElementById(`lastTime_${code}_${t}`).textContent = '加载失败';
+            });
+        }
+    }
+
+    // ── 文件选择事件 ─────────────────────────────────────────
+    ENTITY_CODES.forEach(code => {
+        document.getElementById('fileInput_' + code).addEventListener('change', function(e) {
+            document.getElementById('fileLabel_' + code).textContent = e.target.files[0]?.name || DEFAULT_FILE_LABEL;
+        });
+    });
+
+    document.querySelectorAll('.btn-primary[data-source]').forEach(btn => {
+        btn.addEventListener('click', () => handleUpload(btn.dataset.source));
+    });
+
+    // ── 拖拽上传 ─────────────────────────────────────────────
+    document.querySelectorAll('.file-input-label[data-zone]').forEach(zone => {
+        const input = document.getElementById('fileInput_' + zone.dataset.zone);
+        ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => {
+            e.preventDefault();
+            zone.classList.add('dragover');
+        }));
+        ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => {
+            e.preventDefault();
+            zone.classList.remove('dragover');
+        }));
+        zone.addEventListener('drop', e => {
+            const file = e.dataTransfer.files[0];
+            if (!file || !/\.(xlsx?|csv)$/i.test(file.name)) { alert('请选择 .xlsx、.xls 或 .csv 文件'); return; }
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            input.files = dt.files;
+            input.dispatchEvent(new Event('change'));
+        });
+    });
+
+    // ── 上传主逻辑（按业务主体） ─────────────────────────────
+    async function handleUpload(source) {
+        const fileId  = 'fileInput_' + source;
+        const labelId = 'fileLabel_' + source;
+        const form    = document.getElementById('uploadForm_' + source);
+        const btn     = form.querySelector('.btn-primary');
+
+        const formData = new FormData(form);
+        const chosen = document.getElementById(fileId).files[0];
+        if (chosen && /\.csv$/i.test(chosen.name) && formData.get('table_type') !== 'bank_flow') {
+            alert('CSV 文件目前仅支持银行流水，发票请使用 Excel 文件');
+            return;
+        }
+        const originalText = btn.innerText;
+        btn.innerText = '正在入库...';
+        btn.disabled = true;
+
+        try {
+            const res  = await fetch('/upload_all', { method: 'POST', body: formData });
+            const data = await res.json();
+            alert(data.msg || (data.error && data.error.message) || JSON.stringify(data));
+
+            // 上传成功后各自刷新对应时间
+            if (data.success || (data.msg && !data.error)) {
+                await loadLastRecordTimes(source);
+            }
+        } catch(e) {
+            alert('上传失败: ' + e.message);
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled  = false;
+            document.getElementById(fileId).value = '';
+            document.getElementById(labelId).textContent = DEFAULT_FILE_LABEL;
+        }
+    }
+
+    async function handleDeduplicate() {
+        if(!confirm('系统将只读扫描银行流水中的潜在重复记录，不会删除任何数据，确定开始吗？')) return;
+        try {
+            const res  = await fetch('/api/deduplicate', { method: 'POST' });
+            const data = await res.json();
+            if (!data.success) {
+                alert('扫描失败: ' + (data.message || data.error || '未知错误'));
+                return;
+            }
+            const groupsCount = data.scanned_groups_count ?? data.scanned_duplicates_count ?? 0;
+            const totalExtraRows = data.total_extra_rows || 0;
+            if (groupsCount === 0) {
+                alert('✅ 扫描完成：库内流水健康，未发现任何重复记录。');
+                return;
+            }
+            const topGroups = (data.details || []).slice(0, 5).map((item, idx) => {
+                const s = item.sample || {};
+                return `${idx + 1}. ${s.time || '时间未知'} | ${s.amount || '-'} | ${s.counterpart || '对方户名未知'} | 共 ${item.duplicate_count || item.count || 0} 条`;
+            });
+            const more = groupsCount > topGroups.length ? `\n……其余 ${groupsCount - topGroups.length} 组未列出` : '';
+            alert(
+                `⚠️ 扫描完成（安全只读模式）：共发现 ${groupsCount} 组潜在重复流水，涉及 ${totalExtraRows} 条多余冗余记录。系统未执行物理删除，不影响当前已对账项目。` +
+                `\n\n重复最多的前几组：\n${topGroups.join('\n')}${more}`
+            );
+        } catch(e) { alert('扫描异常: ' + e.message); }
+    }
+
+    // ── 页面初始化 ──────────────────────────────────────────
+    // 销售角色无导入权限，跳过导入相关数据的加载（对应接口后端也已 403 拦截）
+    window.__initImportHubUI.then(user => {
+        if (!user || user.role === 'sales') return;
+        ENTITY_CODES.forEach(loadLastRecordTimes);
+
+        // 静默修复历史数据：将 _source 为空的旧记录统一补为默认主体
+        fetch('/api/fix_source_field', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' })
+            .catch(() => {});  // 失败静默，不影响页面功能
+    });
+</script>
+</body>
+</html>

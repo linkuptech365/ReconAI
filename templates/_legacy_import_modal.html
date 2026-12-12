@@ -1,0 +1,43 @@
+<style>
+    .li-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 1000; }
+    .li-overlay.show { display: flex; }
+    .li-dialog { width: min(560px, 92vw); max-height: 86vh; overflow: auto; background: var(--c-0d1117); color: var(--c-e2e8f0);
+        border: 1px solid var(--c-r148-163-184-a0_15); border-radius: 10px; padding: 20px 22px; }
+    .li-dialog h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .li-hint { font-size: 12px; color: var(--c-94a3b8); line-height: 1.6; margin-bottom: 14px; }
+    .li-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .li-field label { font-size: 12px; color: var(--c-94a3b8); }
+    .li-field select, .li-field input[type=file] { padding: 7px 10px; border-radius: 6px; font-size: 12px;
+        background: var(--c-r255-255-255-a0_06); color: var(--c-e2e8f0); border: 1px solid var(--c-r148-163-184-a0_15); }
+    .li-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-94a3b8); margin-bottom: 14px; }
+    .li-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .li-result { margin-top: 14px; padding: 12px; border-radius: 8px; font-size: 12px; line-height: 1.7;
+        background: var(--c-r255-255-255-a0_06); border: 1px solid var(--c-r148-163-184-a0_15); display: none; }
+    .li-result.show { display: block; }
+    .li-result.error { color: var(--c-ef4444, #ef4444); }
+    .li-result ul { margin: 6px 0 0 18px; }
+</style>
+
+<div class="li-overlay" id="legacyImportOverlay" role="dialog" aria-modal="true" aria-labelledby="legacyImportTitle">
+    <div class="li-dialog">
+        <h3 id="legacyImportTitle">导入历史成本表</h3>
+        <p class="li-hint">
+            上传 v3.0 成本表（.xlsx，读取第一个 Sheet）。仅新增项目，不会修改任何已有数据；
+            同一业务主体下相同 data_id 的记录会自动跳过，可重复导入。导入的项目为已结算归档状态（已锁定、已核实），金额直接取自 Excel，不重新计算。
+        </p>
+        <div class="li-field">
+            <label for="legacyImportSource">归属业务主体</label>
+            <select id="legacyImportSource"></select>
+        </div>
+        <div class="li-field">
+            <label for="legacyImportFile">Excel 文件</label>
+            <input type="file" id="legacyImportFile" accept=".xlsx">
+        </div>
+        <label class="li-check"><input type="checkbox" id="legacyImportDryRun" checked> 仅预检（不写入数据库）</label>
+        <div class="li-actions">
+            <button type="button" class="btn btn-ghost" onclick="closeLegacyImport()">关闭</button>
+            <button type="button" class="btn btn-primary" id="legacyImportSubmit" onclick="submitLegacyImport()">开始</button>
+        </div>
+        <div class="li-result" id="legacyImportResult" aria-live="polite"></div>
+    </div>
+</div>

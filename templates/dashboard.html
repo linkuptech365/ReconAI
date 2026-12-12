@@ -1,0 +1,3397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <script src="/static/js/theme.js"></script>
+    {% include '_entity_bootstrap.html' %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>财务数据仪表板 - {{ brand.app_name }}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+        /* ── 多主体颜色 CSS 变量 ── */
+        :root {
+            --co-accent:       var(--c-818cf8);  /* 合并：靛紫 */
+            --co-accent-dim:   var(--c-r129-140-248-a0_12);
+            --co-accent-border:var(--c-r129-140-248-a0_25);
+            --co-glow-card:    var(--c-r129-140-248-a0_04);
+        }
+        /* 单主体模式：body 同时带 co-active 与 ent-<theme>，主色随主体配置变化 */
+        body.co-active {
+            --co-accent:       var(--ent-fg);
+            --co-accent-dim:   rgb(var(--ent-rgb) / 0.1);
+            --co-accent-border:rgb(var(--ent-rgb) / 0.25);
+            --co-glow-card:    rgb(var(--ent-rgb) / 0.03);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--c-09090b);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            min-height: 100vh;
+            color: var(--c-fafafa);
+            overflow-x: hidden;
+        }
+
+        /* --- Header --- */
+        .dashboard-header {
+            padding: 40px 48px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .header-title {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            color: var(--c-fafafa);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            background: var(--c-r34-197-94-a0_08);
+            border: 1px solid var(--c-r34-197-94-a0_15);
+            border-radius: 100px;
+            font-size: 12px;
+            color: var(--c-4ade80);
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--c-22c55e);
+            box-shadow: 0 0 8px var(--c-r34-197-94-a0_6);
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 8px var(--c-r34-197-94-a0_4); }
+            50% { box-shadow: 0 0 16px var(--c-r34-197-94-a0_8); }
+        }
+
+        .header-nav {
+            display: flex;
+            gap: 8px;
+        }
+
+        .nav-btn {
+            padding: 8px 16px;
+            background: var(--c-r255-255-255-a0_04);
+            border: 1px solid var(--c-r255-255-255-a0_06);
+            border-radius: 8px;
+            color: var(--c-a1a1aa);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .nav-btn:hover {
+            background: var(--c-r255-255-255-a0_08);
+            color: var(--c-fafafa);
+            border-color: var(--c-r255-255-255-a0_12);
+        }
+
+        /* --- Stats Row --- */
+        .stats-row {
+            display: flex;
+            gap: 24px;
+            padding: 16px 48px 0;
+        }
+
+        .stat-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--c-71717a);
+        }
+
+        .stat-pill .stat-value {
+            font-weight: 600;
+            color: var(--c-a1a1aa);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* --- Bento Grid --- */
+ .bento-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  grid-template-rows: auto auto;
+  gap: 16px;
+  padding: 32px 48px 48px;
+  }
+
+  /* 企业整体经营与资金大盘：销售/采购业务流各占一行，3 列等宽 */
+  .overview-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  padding: 8px 48px 0;
+  }
+  .overview-row-3 + .overview-row-3 {
+  padding-top: 16px;
+  }
+
+        .bento-card {
+            /* 统一暗黑质感风格：bg-zinc-900/80 + border-zinc-800 + rounded-xl + p-5 */
+            background: var(--c-r24-24-27-a0_8);
+            border: 1px solid var(--c-27272a);
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .bento-card:hover {
+            background: var(--c-r24-24-27-a0_95);
+            border-color: var(--c-3f3f46);
+            box-shadow: 0 0 40px var(--c-r0-0-0-a0_3);
+        }
+
+        .bento-card.large {
+            grid-column: span 2;
+        }
+
+        .bento-card.wide {
+            grid-column: span 4;
+        }
+
+        .card-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--c-71717a);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-label .icon {
+            width: 18px;
+            height: 18px;
+            opacity: 0.6;
+        }
+
+        .card-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 36px;
+            font-weight: 600;
+            letter-spacing: -0.03em;
+            line-height: 1;
+            margin-bottom: 16px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .card-amount.amber { color: var(--c-f59e0b); }
+        .card-amount.emerald { color: var(--c-34d399); }
+        .card-amount.sky { color: var(--c-38bdf8); }
+        .card-amount.violet { color: var(--c-a78bfa); }
+        .card-amount.teal { color: var(--c-2dd4bf); }
+        .card-amount.rose { color: var(--c-fb7185); }
+        .card-amount.small {
+            font-size: 32px;
+        }
+
+        /* ── 企业整体经营与资金大盘：8 卡片紧凑样式（金额优先，无进度条） ── */
+        .overview-card .card-amount {
+            font-size: 26px;
+            margin-bottom: 8px;
+        }
+        .overview-card .card-label {
+            margin-bottom: 12px;
+        }
+
+        .card-sub-text {
+            font-size: 12px;
+            color: var(--c-52525b);
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .card-sub-text.amber { color: var(--c-r245-158-11-a0_5); }
+        .card-sub-text.emerald { color: var(--c-r52-211-153-a0_5); }
+
+        /* Progress bar */
+        .progress-bar-container {
+            margin-top: 20px;
+            width: 100%;
+            height: 4px;
+            background: var(--c-r255-255-255-a0_04);
+            border-radius: 100px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 100px;
+            transition: width 1s ease;
+        }
+
+        .progress-bar-fill.amber {
+            background: linear-gradient(90deg, var(--c-r245-158-11-a0_3), var(--c-f59e0b));
+        }
+
+        .progress-bar-fill.emerald {
+            background: linear-gradient(90deg, var(--c-r52-211-153-a0_3), var(--c-34d399));
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-size: 11px;
+            color: var(--c-52525b);
+        }
+
+        /* Card glow effects */
+        .bento-card.large::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.4s;
+            pointer-events: none;
+        }
+
+        .bento-card.large:hover::before {
+            opacity: 1;
+        }
+
+        .bento-card.glow-amber::before {
+            background: radial-gradient(ellipse at 30% 20%, var(--c-r245-158-11-a0_04), transparent 70%);
+        }
+
+        .bento-card.glow-emerald::before {
+            background: radial-gradient(ellipse at 30% 20%, var(--c-r52-211-153-a0_04), transparent 70%);
+        }
+
+        /* Ticket count card */
+        /* 卡片 3/4：金额优先展示 */
+        .ticket-amount-primary {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 34px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1;
+            margin-bottom: 10px;
+            font-variant-numeric: tabular-nums;
+            cursor: pointer;
+            text-decoration: none;
+            display: block;
+            transition: opacity 0.15s;
+        }
+        .ticket-amount-primary:hover { opacity: 0.75; }
+        .ticket-amount-primary.violet { color: var(--c-a78bfa); }
+        .ticket-amount-primary.sky    { color: var(--c-38bdf8); }
+        .ticket-amount-primary.teal   { color: var(--c-2dd4bf); }
+
+        /* 张数作为辅助小字 */
+        .ticket-count-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--c-52525b);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 2px;
+        }
+        .ticket-count-sub .count-num { font-size: 15px; font-weight: 600; color: var(--c-71717a); }
+
+        /* 旧 ticket-count / ticket-amount 保留兼容，但实际不再用 */
+        .ticket-count { display: none; }
+        .ticket-amount { display: none; }
+
+        /* 卡片 1/2 金额可点击 */
+        .card-amount-link {
+            display: block;
+            text-decoration: none;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+        .card-amount-link:hover { opacity: 0.75; }
+
+        .ticket-count.violet { color: var(--c-a78bfa); }
+        .ticket-count.sky { color: var(--c-38bdf8); }
+
+        .ticket-unit {
+            font-size: 20px;
+            font-weight: 400;
+            opacity: 0.5;
+            margin-left: 4px;
+        }
+
+        .ticket-amount {
+            font-size: 13px;
+            color: var(--c-52525b);
+            font-family: 'JetBrains Mono', monospace;
+            margin-top: 8px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Wide recent card */
+        .recent-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+
+        .recent-row {
+            display: grid;
+            grid-template-columns: 80px 1.5fr 100px 120px 80px;
+            align-items: center;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--c-r255-255-255-a0_04);
+            font-size: 13px;
+        }
+
+        .recent-row:last-child { border-bottom: none; }
+
+        .recent-id {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--c-52525b);
+            font-size: 12px;
+        }
+
+        .recent-desc {
+            color: var(--c-a1a1aa);
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .recent-type {
+            color: var(--c-71717a);
+            font-size: 12px;
+        }
+
+        .recent-amount {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--c-e4e4e7);
+            font-weight: 500;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .recent-tag {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 10px;
+            background: var(--c-r34-197-94-a0_08);
+            border: 1px solid var(--c-r34-197-94-a0_15);
+            border-radius: 100px;
+            font-size: 11px;
+            color: var(--c-4ade80);
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 24px;
+            color: var(--c-3f3f46);
+            font-size: 13px;
+        }
+
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, var(--c-r255-255-255-a0_03) 25%, var(--c-r255-255-255-a0_06) 50%, var(--c-r255-255-255-a0_03) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 8px;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .skeleton-amount { width: 200px; height: 36px; margin-bottom: 16px; }
+        .skeleton-sub { width: 140px; height: 14px; }
+        .skeleton-row { width: 100%; height: 42px; margin-bottom: 8px; }
+
+        /* ── 进阶区块通用样式 ── */
+        .section-divider {
+            padding: 0 48px 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .section-divider-line {
+            flex: 1;
+            height: 1px;
+            background: var(--c-r255-255-255-a0_05);
+        }
+        .section-divider-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--c-3f3f46);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        /* ── 税务监控 ── */
+        .vat-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        .vat-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        .vat-pill.out { background: var(--c-r249-115-22-a0_08); color: var(--c-fb923c); border: 1px solid var(--c-r249-115-22-a0_15); }
+        .vat-pill.in  { background: var(--c-r34-197-94-a0_08);  color: var(--c-4ade80); border: 1px solid var(--c-r34-197-94-a0_15); }
+        .vat-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            margin-bottom: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+        .vat-amount.positive { color: var(--c-f97316); }
+        .vat-amount.negative { color: var(--c-4ade80); }
+        .vat-amount.neutral  { color: var(--c-71717a); }
+
+        /* ── 发票穿透列表 ── */
+        .drill-list {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .drill-list::-webkit-scrollbar { width: 4px; }
+        .drill-list::-webkit-scrollbar-thumb { background: var(--c-r255-255-255-a0_08); border-radius: 2px; }
+        .drill-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: var(--c-r255-255-255-a0_02);
+            font-size: 12px;
+            gap: 8px;
+        }
+        .drill-row:hover { background: var(--c-r255-255-255-a0_04); }
+        .drill-name {
+            color: var(--c-a1a1aa);
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .drill-amt {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--c-e4e4e7);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .drill-total-bar {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .drill-total-label { font-size: 11px; color: var(--c-52525b); }
+        .drill-total-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 22px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+        .drill-total-val.rose   { color: var(--c-fb7185); }
+        .drill-total-val.yellow { color: var(--c-fbbf24); }
+
+        /* ── 分账看板 ── */
+        .commission-person {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .person-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: var(--c-r255-255-255-a0_02);
+            border: 1px solid var(--c-r255-255-255-a0_04);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .person-row:hover { background: var(--c-r255-255-255-a0_05); }
+        .person-avatar {
+            width: 32px; height: 32px;
+            border-radius: 50%;
+            background: var(--c-r94-106-210-a0_2);
+            border: 1px solid var(--c-r94-106-210-a0_3);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 600; color: var(--c-818cf8);
+            flex-shrink: 0;
+        }
+        .person-info { flex: 1; min-width: 0; }
+        .person-name { font-size: 13px; font-weight: 500; color: var(--c-e4e4e7); }
+        .person-sub  { font-size: 11px; color: var(--c-52525b); margin-top: 2px; }
+        .person-amounts { text-align: right; }
+        .person-total {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px; font-weight: 600;
+            color: var(--c-e4e4e7); font-variant-numeric: tabular-nums;
+        }
+        .person-pending {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px; color: var(--c-fbbf24);
+            font-variant-numeric: tabular-nums;
+        }
+        /* 展开明细 */
+        .person-detail {
+            display: none;
+            margin-top: 2px;
+            margin-left: 42px;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .person-detail.open { display: flex; }
+        .detail-item {
+            display: flex; justify-content: space-between;
+            font-size: 11px; color: var(--c-52525b);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        .detail-item.unpaid { color: var(--c-a1a1aa); background: var(--c-r251-191-36-a0_04); }
+        .commission-summary {
+            display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+        }
+        .cs-pill {
+            flex: 1; min-width: 100px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: var(--c-r255-255-255-a0_02);
+            border: 1px solid var(--c-r255-255-255-a0_05);
+        }
+        .cs-label { font-size: 11px; color: var(--c-52525b); margin-bottom: 4px; }
+        .cs-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 15px; font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .cs-value.pending { color: var(--c-fbbf24); }
+        .cs-value.total   { color: var(--c-e4e4e7); }
+
+        /* ── 图表区 ── */
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            margin-top: 16px;
+        }
+
+        /* ── 时间筛选工具栏 ── */
+        .filter-bar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: var(--c-r9-9-11-a0_92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--c-r255-255-255-a0_05);
+            padding: 0 48px;
+            display: flex;
+            align-items: center;
+            gap: 0;
+            min-height: 52px;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px 10px 0;
+            border-right: 1px solid var(--c-r255-255-255-a0_05);
+            margin-right: 16px;
+        }
+        .filter-group:last-of-type {
+            border-right: none;
+            margin-right: 0;
+        }
+
+        .filter-label {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--c-52525b);
+            white-space: nowrap;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        /* 年份下拉 */
+        .filter-select {
+            appearance: none;
+            -webkit-appearance: none;
+            background: var(--c-r255-255-255-a0_04);
+            border: 1px solid var(--c-r255-255-255-a0_08);
+            border-radius: 8px;
+            color: var(--c-e4e4e7);
+            font-size: 13px;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 500;
+            padding: 6px 28px 6px 10px;
+            cursor: pointer;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            transition: border-color 0.15s, background-color 0.15s;
+            min-width: 80px;
+        }
+        .filter-select:hover, .filter-select:focus {
+            border-color: var(--c-r255-255-255-a0_16);
+            background-color: var(--c-r255-255-255-a0_07);
+            outline: none;
+        }
+
+        /* 季度按钮组 */
+        .quarter-btn-group {
+            display: flex;
+            gap: 4px;
+        }
+        .quarter-btn {
+            padding: 5px 10px;
+            background: var(--c-r255-255-255-a0_04);
+            border: 1px solid var(--c-r255-255-255-a0_08);
+            border-radius: 6px;
+            color: var(--c-71717a);
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+        .quarter-btn:hover {
+            background: var(--c-r255-255-255-a0_08);
+            color: var(--c-a1a1aa);
+            border-color: var(--c-r255-255-255-a0_14);
+        }
+        .quarter-btn.active {
+            background: var(--c-r129-140-248-a0_12);
+            border-color: var(--c-r129-140-248-a0_3);
+            color: var(--c-818cf8);
+        }
+
+        /* 月份多选 */
+        .month-picker {
+            display: flex;
+            gap: 3px;
+            flex-wrap: wrap;
+        }
+        .month-chip {
+            padding: 4px 8px;
+            background: var(--c-r255-255-255-a0_03);
+            border: 1px solid var(--c-r255-255-255-a0_06);
+            border-radius: 5px;
+            color: var(--c-71717a);
+            font-size: 11px;
+            font-weight: 500;
+            font-family: 'JetBrains Mono', monospace;
+            cursor: pointer;
+            transition: all 0.12s;
+            user-select: none;
+            -webkit-user-select: none;
+            min-width: 28px;
+            text-align: center;
+        }
+        .month-chip:hover {
+            background: var(--c-r255-255-255-a0_07);
+            color: var(--c-a1a1aa);
+        }
+        .month-chip.active {
+            background: var(--c-r52-211-153-a0_1);
+            border-color: var(--c-r52-211-153-a0_25);
+            color: var(--c-34d399);
+        }
+
+        /* 重置按钮 & 筛选结果提示 */
+        .filter-reset-btn {
+            margin-left: auto;
+            padding: 5px 12px;
+            background: transparent;
+            border: 1px solid var(--c-r255-255-255-a0_06);
+            border-radius: 6px;
+            color: var(--c-52525b);
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .filter-reset-btn:hover {
+            color: var(--c-a1a1aa);
+            border-color: var(--c-r255-255-255-a0_12);
+        }
+        .filter-reset-btn.has-filter {
+            color: var(--c-fb7185);
+            border-color: var(--c-r251-113-133-a0_2);
+        }
+        .filter-active-pill {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: var(--c-r129-140-248-a0_08);
+            border: 1px solid var(--c-r129-140-248-a0_2);
+            border-radius: 20px;
+            font-size: 11px;
+            color: var(--c-818cf8);
+            white-space: nowrap;
+        }
+        .filter-active-pill.visible { display: flex; }
+
+        /* 移动端：折叠为筛选按钮 */
+        .filter-mobile-toggle {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--c-r255-255-255-a0_04);
+            border: 1px solid var(--c-r255-255-255-a0_08);
+            border-radius: 8px;
+            color: var(--c-a1a1aa);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .filter-mobile-toggle .filter-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--c-818cf8);
+            display: none;
+        }
+        .filter-mobile-toggle.has-filter .filter-dot { display: block; }
+        .filter-mobile-toggle:hover {
+            background: var(--c-r255-255-255-a0_08);
+            color: var(--c-fafafa);
+        }
+
+        /* 移动端抽屉 */
+        .filter-drawer-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--c-r0-0-0-a0_6);
+            z-index: 200;
+            backdrop-filter: blur(4px);
+        }
+        .filter-drawer-overlay.open { display: block; }
+        .filter-drawer {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: var(--c-111113);
+            border-top: 1px solid var(--c-r255-255-255-a0_08);
+            border-radius: 16px 16px 0 0;
+            padding: 20px 20px 32px;
+            z-index: 201;
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+        .filter-drawer-overlay.open .filter-drawer {
+            transform: translateY(0);
+        }
+        .filter-drawer-handle {
+            width: 36px; height: 4px;
+            background: var(--c-r255-255-255-a0_12);
+            border-radius: 2px;
+            margin: 0 auto 20px;
+        }
+        .filter-drawer-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--c-e4e4e7);
+            margin-bottom: 20px;
+        }
+        .filter-drawer-section {
+            margin-bottom: 18px;
+        }
+        .filter-drawer-section-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--c-52525b);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        .filter-drawer-apply {
+            width: 100%;
+            padding: 12px;
+            background: var(--c-r129-140-248-a0_15);
+            border: 1px solid var(--c-r129-140-248-a0_3);
+            border-radius: 10px;
+            color: var(--c-818cf8);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-top: 6px;
+        }
+        .filter-drawer-apply:hover {
+            background: var(--c-r129-140-248-a0_22);
+        }
+
+        /* ── 管理支出区块 ── */
+        .expense-stat-total {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 26px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--c-f87171);
+            margin: 10px 0 2px;
+            line-height: 1.2;
+        }
+        .expense-item-list {
+            margin-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .expense-item-list::-webkit-scrollbar { width: 3px; }
+        .expense-item-list::-webkit-scrollbar-track { background: transparent; }
+        .expense-item-list::-webkit-scrollbar-thumb { background: var(--c-r255-255-255-a0_08); border-radius: 2px; }
+        .expense-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: var(--c-r255-255-255-a0_01);
+            transition: background 0.15s;
+        }
+        .expense-item-row:hover { background: var(--c-r255-255-255-a0_04); }
+        .expense-item-name {
+            font-size: 12px;
+            color: var(--c-a1a1aa);
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .expense-item-amt {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: var(--c-f87171);
+            white-space: nowrap;
+        }
+        .mono-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ── 公司筛选按钮组 ── */
+        .company-btn-group {
+            display: flex;
+            gap: 3px;
+            background: var(--c-r255-255-255-a0_03);
+            border: 1px solid var(--c-r255-255-255-a0_07);
+            border-radius: 10px;
+            padding: 3px;
+        }
+        .company-btn {
+            padding: 5px 12px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--c-71717a);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.18s;
+            white-space: nowrap;
+        }
+        .company-btn:hover { color: var(--c-a1a1aa); background: var(--c-r255-255-255-a0_05); }
+        .company-btn.active {
+            background: var(--co-accent-dim);
+            color: var(--co-accent);
+            box-shadow: 0 0 0 1px var(--co-accent-border);
+        }
+        /* 主体按钮 active：颜色取自按钮自身的 ent-<theme> */
+        .company-btn[class*="ent-"].active {
+            background: rgb(var(--ent-rgb) / 0.12);
+            color: var(--ent-fg);
+            box-shadow: 0 0 0 1px rgb(var(--ent-rgb) / 0.25);
+        }
+        /* 全部 active（不同 body class 下保持靛紫）*/
+        .company-btn[data-co="all"].active,
+        .company-btn[data-com="all"].active {
+            background: var(--c-r129-140-248-a0_12);
+            color: var(--c-818cf8);
+            box-shadow: 0 0 0 1px var(--c-r129-140-248-a0_25);
+        }
+
+        /* 主体标签 badge（显示在 header） */
+        .co-badge {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 100px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid;
+            transition: all 0.2s;
+        }
+        .co-badge.visible { display: flex; }
+        .co-badge[class*="ent-"] { background: rgb(var(--ent-rgb) / 0.08); border-color: rgb(var(--ent-rgb) / 0.2); color: var(--ent-fg); }
+        .co-badge-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+        /* 卡片在单主体模式下的边框微光 */
+        body.co-active .bento-card { border-color: rgb(var(--ent-rgb) / 0.08); }
+
+        /* ── 税务预警双列 ── */
+        .vat-by-company {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .vat-co-card {
+            padding: 12px 14px;
+            background: var(--c-r255-255-255-a0_02);
+            border: 1px solid var(--c-r255-255-255-a0_05);
+            border-radius: 10px;
+        }
+        .vat-co-label {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .vat-co-label[class*="ent-"] { color: var(--ent-fg); }
+        .vat-co-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 18px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+        .vat-co-amount.positive { color: var(--c-f87171); }
+        .vat-co-amount.negative { color: var(--c-4ade80); }
+        .vat-co-amount.zero     { color: var(--c-52525b); }
+
+        /* ── 对比图表区块 ── */
+        .comparison-section {
+            padding: 0 48px 0;
+        }
+        @media (max-width: 1024px) { .comparison-section { padding: 0 24px 0; } }
+        @media (max-width: 640px)  { .comparison-section { padding: 0 16px 0; } }
+
+        /* 骨架屏 loading 状态 */
+        .card-loading .card-amount,
+        .card-loading .ticket-amount-primary {
+            position: relative;
+            overflow: hidden;
+            color: transparent !important;
+            background: var(--c-r255-255-255-a0_05);
+            border-radius: 6px;
+            pointer-events: none;
+        }
+        .card-loading .card-amount::after,
+        .card-loading .ticket-amount-primary::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 0%, var(--c-r255-255-255-a0_06) 50%, transparent 100%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s ease-in-out infinite;
+        }
+        @keyframes shimmer {
+            0%   { background-position: -200% 0; }
+            100% { background-position:  200% 0; }
+        }
+
+        /* ── 响应式断点 ── */
+
+        /* 平板端：2列 */
+        @media (max-width: 1024px) {
+            .bento-grid {
+                grid-template-columns: 1fr 1fr;
+                padding: 24px;
+                gap: 12px;
+            }
+            .bento-card.wide { grid-column: span 2; }
+            .overview-row-3 {
+                grid-template-columns: 1fr 1fr;
+                padding: 8px 24px 0;
+            }
+            .dashboard-header {
+                padding: 24px 24px 0;
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+            .header-nav { flex-wrap: wrap; gap: 6px; }
+            .stats-row { padding: 12px 24px 0; flex-wrap: wrap; gap: 12px; }
+            .filter-bar { padding: 0 24px; }
+        }
+
+        /* 手机端：单列 */
+        @media (max-width: 640px) {
+            .filter-bar {
+                padding: 8px 16px;
+                min-height: 56px;
+                gap: 8px;
+            }
+            /* 桌面端的筛选组在手机端全部隐藏，改用抽屉 */
+            .filter-group { display: none; }
+            .filter-reset-btn { display: none; }
+            .filter-active-pill { display: none !important; }
+            .filter-mobile-toggle { display: flex; }
+
+            .dashboard-header {
+                padding: 16px 16px 0;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 12px;
+            }
+            .header-title { font-size: 18px; }
+            .header-nav {
+                width: 100%;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 6px;
+            }
+            .nav-btn {
+                text-align: center;
+                padding: 10px 8px;  /* 满足 44px 热区最低要求 */
+                font-size: 12px;
+                min-height: 44px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .stats-row {
+                padding: 12px 16px 0;
+                gap: 8px 16px;
+            }
+            .bento-grid {
+                grid-template-columns: 1fr;
+                padding: 16px;
+                gap: 12px;
+            }
+            .bento-card.large,
+            .bento-card.wide { grid-column: span 1; }
+            .overview-row-3 {
+                grid-template-columns: 1fr;
+                padding: 8px 16px 0;
+                gap: 12px;
+            }
+            .overview-row-3 + .overview-row-3 { padding-top: 12px; }
+
+            /* 卡片内字号调小防挤压 */
+            .card-amount { font-size: 28px; }
+            .card-amount.small { font-size: 24px; }
+            .ticket-count { font-size: 40px; }
+
+            /* 最新入槽列表在手机端简化为2列 */
+            .recent-row {
+                grid-template-columns: 1fr auto;
+                gap: 6px;
+                padding: 12px 0;
+            }
+            .recent-type,
+            .recent-id { display: none; }
+            .recent-desc { font-size: 12px; }
+            .recent-amount { font-size: 12px; }
+        }
+
+        /* ── 卡片明细弹窗（Modal） ─────────────────────────────── */
+        .bento-card[role="button"] { cursor: pointer; }
+        .bento-card[role="button"]:focus-visible {
+            outline: 2px solid var(--c-52525b);
+            outline-offset: 2px;
+        }
+
+        .detail-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--c-r0-0-0-a0_65);
+            backdrop-filter: blur(4px);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .detail-modal-overlay.open { display: flex; }
+
+        .detail-modal {
+            width: 100%;
+            max-width: 780px;
+            max-height: 85vh;
+            background: var(--c-09090b);
+            border: 1px solid var(--c-27272a);
+            border-radius: 16px;
+            color: var(--c-f4f4f5);
+            box-shadow: 0 25px 60px var(--c-r0-0-0-a0_55);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: detailModalIn 0.18s ease-out;
+        }
+        @keyframes detailModalIn {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .detail-modal-header {
+            padding: 20px 24px 16px;
+            border-bottom: 1px solid var(--c-27272a);
+            flex-shrink: 0;
+        }
+        .detail-modal-header-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .detail-modal-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .detail-modal-icon svg { width: 20px; height: 20px; }
+        .detail-modal-title {
+            font-size: 17px;
+            font-weight: 600;
+            margin: 0;
+            color: var(--c-f4f4f5);
+        }
+        .detail-modal-close {
+            background: transparent;
+            border: 1px solid var(--c-27272a);
+            color: var(--c-a1a1aa);
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+        .detail-modal-close:hover { background: var(--c-18181b); color: var(--c-f4f4f5); border-color: var(--c-3f3f46); }
+
+        .detail-modal-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        .detail-modal-range {
+            font-size: 12px;
+            color: var(--c-71717a);
+        }
+        .detail-modal-total-badge {
+            font-size: 13px;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: var(--c-18181b);
+            border: 1px solid var(--c-27272a);
+            color: var(--c-f4f4f5);
+            white-space: nowrap;
+        }
+
+        .detail-modal-body {
+            padding: 16px 24px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+        .detail-modal-search {
+            width: 100%;
+            background: var(--c-18181b);
+            border: 1px solid var(--c-27272a);
+            border-radius: 8px;
+            color: var(--c-f4f4f5);
+            font-size: 13px;
+            padding: 9px 12px;
+            margin-bottom: 12px;
+            outline: none;
+            flex-shrink: 0;
+        }
+        .detail-modal-search::placeholder { color: var(--c-52525b); }
+        .detail-modal-search:focus { border-color: var(--c-52525b); }
+
+        .detail-modal-table-wrap {
+            overflow-y: auto;
+            max-height: 60vh;
+            border: 1px solid var(--c-27272a);
+            border-radius: 10px;
+        }
+        .detail-modal-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .detail-modal-table thead {
+            position: sticky;
+            top: 0;
+            background: var(--c-18181b);
+            z-index: 1;
+        }
+        .detail-modal-table th {
+            text-align: left;
+            padding: 10px 14px;
+            font-weight: 600;
+            color: var(--c-a1a1aa);
+            border-bottom: 1px solid var(--c-27272a);
+            white-space: nowrap;
+        }
+        .detail-modal-table th.num,
+        .detail-modal-table td.num { text-align: right; }
+        .detail-modal-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--c-1f1f23);
+            color: var(--c-e4e4e7);
+            white-space: nowrap;
+        }
+        .detail-modal-table tbody tr:last-child td { border-bottom: none; }
+        .detail-modal-table tbody tr:hover { background: var(--c-14141600); background: var(--c-r255-255-255-a0_02); }
+        .detail-modal-table td.project-name { white-space: normal; font-weight: 500; color: var(--c-f4f4f5); }
+        .detail-modal-empty {
+            text-align: center !important;
+            color: var(--c-52525b) !important;
+            padding: 32px 14px !important;
+            white-space: normal !important;
+        }
+        .detail-modal-link {
+            color: var(--c-71717a);
+            font-size: 12px;
+            text-decoration: none;
+            border: 1px solid var(--c-27272a);
+            padding: 3px 8px;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+        .detail-modal-link:hover { color: var(--c-f4f4f5); border-color: var(--c-52525b); }
+
+        .detail-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 16px 24px;
+            border-top: 1px solid var(--c-27272a);
+            flex-shrink: 0;
+        }
+        .detail-modal-btn {
+            font-size: 13px;
+            font-weight: 500;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 1px solid var(--c-27272a);
+            transition: all 0.15s ease;
+        }
+        .detail-modal-btn.secondary { background: transparent; color: var(--c-d4d4d8); }
+        .detail-modal-btn.secondary:hover { background: var(--c-18181b); border-color: var(--c-3f3f46); }
+        .detail-modal-btn.primary { background: var(--c-f4f4f5); color: var(--c-09090b); border-color: var(--c-f4f4f5); }
+        .detail-modal-btn.primary:hover { background: var(--c-e4e4e7); }
+
+        @media (max-width: 640px) {
+            .detail-modal { max-width: 100%; max-height: 92vh; }
+            .detail-modal-header,
+            .detail-modal-body,
+            .detail-modal-footer { padding-left: 16px; padding-right: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="dashboard-header">
+        <div class="header-left">
+            <h1 class="header-title">财务数据仪表板</h1>
+            <!-- 当前主体 badge（company != all 时显示） -->
+            {% for e in entities %}
+            <div class="co-badge ent-{{ e.theme }}" data-badge="{{ e.code }}" role="status" aria-live="polite">
+                <span class="co-badge-dot"></span>{{ e.short_name }}
+            </div>
+            {% endfor %}
+            <div class="status-badge">
+                <span class="status-dot"></span>
+                数据源: 对账卡槽实时同步
+            </div>
+        </div>
+        <nav class="header-nav">
+            <a href="/" class="nav-btn">数据导入</a>
+            <a href="/project_canvas" class="nav-btn">对账平台</a>
+            <a href="/view" class="nav-btn">数据查看</a>
+            <a href="/view2" class="nav-btn">对账汇总</a>
+        </nav>
+    </header>
+
+    <!-- ══ 时间筛选工具栏 ══ -->
+    <div class="filter-bar" id="filterBar">
+
+        <!-- 移动端：折叠按钮（仅 ≤640px 显示） -->
+        <button class="filter-mobile-toggle" id="filterMobileToggle" onclick="openFilterDrawer()" aria-label="打开筛选">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+            筛选
+            <span class="filter-dot"></span>
+        </button>
+
+        <!-- 主体筛选（公司切换） -->
+        <div class="filter-group" style="padding-right: 20px; margin-right: 20px;">
+            <span class="filter-label">主体</span>
+            <div class="company-btn-group" id="companyBtnGroup">
+                <button class="company-btn active" data-co="all"     onclick="onCompanyClick('all')">全部</button>
+                {% for e in entities %}
+                <button class="company-btn ent-{{ e.theme }}" data-co="{{ e.code }}" onclick="onCompanyClick('{{ e.code }}')">{{ e.short_name }}</button>
+                {% endfor %}
+            </div>
+            <label class="filter-label" style="display:inline-flex;align-items:center;gap:4px;margin-left:12px;cursor:pointer;" title="开启后剔除已关联项目的内部往来金额，避免合同总额与应收应付重复计算">
+                <input type="checkbox" id="consolidateToggle" checked onchange="onConsolidateChange(this.checked)">
+                合并口径
+            </label>
+        </div>
+
+        <!-- 年份选择 -->
+        <div class="filter-group">
+            <span class="filter-label">年份</span>
+            <select class="filter-select" id="filterYear" onchange="onFilterChange()">
+                <!-- JS 动态填充 -->
+            </select>
+        </div>
+
+        <!-- 季度快速切换 -->
+        <div class="filter-group">
+            <span class="filter-label">季度</span>
+            <div class="quarter-btn-group">
+                <button class="quarter-btn" data-q="1" onclick="onQuarterClick(1)">Q1</button>
+                <button class="quarter-btn" data-q="2" onclick="onQuarterClick(2)">Q2</button>
+                <button class="quarter-btn" data-q="3" onclick="onQuarterClick(3)">Q3</button>
+                <button class="quarter-btn" data-q="4" onclick="onQuarterClick(4)">Q4</button>
+            </div>
+        </div>
+
+        <!-- 月份多选 -->
+        <div class="filter-group">
+            <span class="filter-label">月份</span>
+            <div class="month-picker" id="monthPicker">
+                <!-- JS 动态填充 1-12 -->
+            </div>
+        </div>
+
+        <!-- 筛选生效提示 pill -->
+        <div class="filter-active-pill" id="filterActivePill">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span id="filterActivePillText">-</span>
+        </div>
+
+        <!-- 重置按钮 -->
+        <button class="filter-reset-btn" id="filterResetBtn" onclick="resetFilter()" title="清除所有筛选条件">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            重置
+        </button>
+
+    </div>
+
+    <!-- 移动端筛选抽屉 -->
+    <div class="filter-drawer-overlay" id="filterDrawerOverlay" onclick="onDrawerOverlayClick(event)">
+        <div class="filter-drawer" id="filterDrawer">
+            <div class="filter-drawer-handle"></div>
+            <div class="filter-drawer-title">筛选条件</div>
+
+            <div class="filter-drawer-section">
+                <div class="filter-drawer-section-label">主体</div>
+                <div class="company-btn-group" style="gap:8px;">
+                    <button class="company-btn active" style="flex:1;" data-com="all"     onclick="onCompanyClickMobile('all')">全部</button>
+                    {% for e in entities %}
+                    <button class="company-btn ent-{{ e.theme }}" style="flex:1;" data-com="{{ e.code }}" onclick="onCompanyClickMobile('{{ e.code }}')">{{ e.short_name }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="filter-drawer-section">
+                <div class="filter-drawer-section-label">年份</div>
+                <select class="filter-select" id="filterYearMobile" onchange="syncFromMobile()" style="width:100%;">
+                </select>
+            </div>
+
+            <div class="filter-drawer-section">
+                <div class="filter-drawer-section-label">季度快选</div>
+                <div class="quarter-btn-group" style="gap:8px;">
+                    <button class="quarter-btn" style="flex:1;" data-qm="1" onclick="onQuarterClickMobile(1)">Q1</button>
+                    <button class="quarter-btn" style="flex:1;" data-qm="2" onclick="onQuarterClickMobile(2)">Q2</button>
+                    <button class="quarter-btn" style="flex:1;" data-qm="3" onclick="onQuarterClickMobile(3)">Q3</button>
+                    <button class="quarter-btn" style="flex:1;" data-qm="4" onclick="onQuarterClickMobile(4)">Q4</button>
+                </div>
+            </div>
+
+            <div class="filter-drawer-section">
+                <div class="filter-drawer-section-label">月份多选</div>
+                <div class="month-picker" id="monthPickerMobile" style="gap:6px;">
+                </div>
+            </div>
+
+            <button class="filter-drawer-apply" onclick="applyDrawerFilter()">应用筛选</button>
+        </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="stats-row">
+        <div class="stat-pill">
+            项目总数 <span class="stat-value" id="totalProjects">-</span>
+        </div>
+        <div class="stat-pill">
+            已完成 <span class="stat-value" id="completedProjects">-</span>
+        </div>
+        <div class="stat-pill">
+            完成率 <span class="stat-value" id="completionRate">-</span>
+        </div>
+    </div>
+
+    <!-- 分隔线：企业整体经营与资金大盘 -->
+    <div class="section-divider" style="margin-top: 8px;">
+        <span class="section-divider-label">企业整体经营与资金大盘</span>
+        <div class="section-divider-line"></div>
+    </div>
+
+    <!-- 第一行：销售业务流（3 列等宽） -->
+    <div class="overview-row-3">
+
+        <!-- 1. 销售合同总额 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('sales_contract')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('sales_contract');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                销售合同总额
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount sky card-amount-link" id="ovSalesContract" href="/project_canvas" title="点击查看销售合同明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('sales_contract');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">Σ 当期项目销售合同金额</div>
+        </div>
+
+        <!-- 2. 销售实收总额 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('sales_received')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('sales_received');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                销售实收总额
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount emerald card-amount-link" id="ovSalesReceived" href="/project_canvas" title="点击查看销售实收流水明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('sales_received');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text emerald">Σ 银行 + 现金已收款</div>
+        </div>
+
+        <!-- 3. 销售应收款（未回款） -->
+        <div class="bento-card overview-card" onclick="openDetailModal('pending_receive')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('pending_receive');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                销售应收款（未回款）
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount amber card-amount-link" id="ovSalesUncollected" href="/project_canvas" title="点击查看未回款明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('pending_receive');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text amber">Σ 销售合同 - 销售实收</div>
+        </div>
+
+    </div>
+
+    <!-- 第二行：采购业务流（3 列等宽） -->
+    <div class="overview-row-3">
+
+        <!-- 4. 采购合同总额 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('purchase_contract')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('purchase_contract');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                采购合同总额
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount violet card-amount-link" id="ovPurchaseContract" href="/project_canvas" title="点击查看采购合同明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('purchase_contract');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">Σ 当期项目采购合同金额</div>
+        </div>
+
+        <!-- 5. 采购实付总额 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('purchase_paid')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('purchase_paid');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
+                采购实付总额
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount teal card-amount-link" id="ovPurchasePaid" href="/project_canvas" title="点击查看采购实付流水明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('purchase_paid');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">Σ 银行 + 现金已付款</div>
+        </div>
+
+        <!-- 6. 采购应付款（待付款） -->
+        <div class="bento-card overview-card" onclick="openDetailModal('pending_pay')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('pending_pay');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                采购应付款（待付款）
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount rose card-amount-link" id="ovPurchasePayable" href="/project_canvas" title="点击查看待付款明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('pending_pay');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">Σ 采购合同 - 采购实付</div>
+        </div>
+
+    </div>
+
+    <!-- 第三行：经营利润与税费（2 列宽卡片） -->
+    <div class="bento-grid" style="padding-top: 16px;">
+
+        <!-- 7. 毛利润总计（不含税务筹划，原"纯利润总计"更名） -->
+        <div class="bento-card overview-card large glow-emerald">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="18"/></svg>
+                毛利润总计
+                <span style="margin-left:6px;font-size:11px;color:var(--c-52525b);font-weight:400;">(Gross Profit)</span>
+                <span style="margin-left:auto;font-size:11px;color:var(--c-52525b);">不含税务筹划项目</span>
+            </div>
+            <div class="card-amount emerald" id="ovGrossProfit" style="font-size:32px;"><div class="skeleton skeleton-amount"></div></div>
+            <div class="card-sub-text">Σ 主营业务（销售合同 − 采购合同 − 增值税）</div>
+        </div>
+
+        <!-- 8. 增值税汇总（含税务筹划留抵） -->
+        <div class="bento-card overview-card large glow-amber">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>
+                增值税汇总
+                <span style="margin-left:auto;font-size:11px;color:var(--c-52525b);">含税务筹划留抵</span>
+            </div>
+            <div class="vat-amount neutral" id="ovVatGrand" style="font-size:32px;"><div class="skeleton skeleton-amount"></div></div>
+            <div class="card-sub-text">Σ（销项税额 − 进项税额）</div>
+        </div>
+
+    </div>
+
+    <!-- 第三行 · 核心大卡片：纯利润总计（净利润，扣减工资/办公/财务费用/分润后的真实到手利润） -->
+    <div class="bento-grid" style="padding-top: 16px;">
+
+        <div class="bento-card overview-card wide glow-emerald" id="ovNetProfitCard" style="border-color:var(--c-3f3f46);">
+            <div class="card-label" style="margin-bottom: 10px;">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                纯利润总计
+                <span style="margin-left:6px;font-size:11px;color:var(--c-52525b);font-weight:400;">(净利润 / Net Profit)</span>
+            </div>
+            <div class="card-amount" id="ovNetProfit" style="font-size:44px;"><div class="skeleton skeleton-amount"></div></div>
+            <div class="card-sub-text">毛利润总计 − 工资 − 办公 − 财务费用 − 关键人分润(1/2/3) − 销售代表提成</div>
+        </div>
+
+    </div>
+
+    <!-- 第四行：专项汇总（过单留点/工资/办公/财务费用/关键人分润/税收筹划/服务项目汇总） -->
+    <div class="overview-row-3">
+
+        <!-- 9. 过单留点 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('passthrough')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('passthrough');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                过单留点
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount sky card-amount-link" id="ovPassthrough" href="/project_canvas" title="点击查看过单留点明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('passthrough');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">Σ 关键人1过单留点金额</div>
+        </div>
+
+        <!-- 10. 工资 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('salary_expense')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('salary_expense');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                工资
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount violet card-amount-link" id="ovSalaryExpense" href="/project_canvas" title="点击查看工资明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('salary_expense');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">∑ 实际采购付款/支出流水</div>
+        </div>
+
+        <!-- 11. 办公 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('admin_expense')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('admin_expense');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><line x1="9" y1="9" x2="9" y2="9.01"/><line x1="9" y1="13" x2="9" y2="13.01"/><line x1="9" y1="17" x2="9" y2="17.01"/></svg>
+                办公
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount teal card-amount-link" id="ovAdminExpense" href="/project_canvas" title="点击查看办公费用明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('admin_expense');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">∑ 实际采购付款/支出流水</div>
+        </div>
+
+        <!-- 12. 财务费用 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('finance_fee_expense')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('finance_fee_expense');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                财务费用
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount amber card-amount-link" id="ovFinanceFeeExpense" href="/project_canvas" title="点击查看财务费用明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('finance_fee_expense');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">∑ 实际采购付款/支出流水</div>
+        </div>
+
+        <!-- 13. 关键人分润 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('key_person_profit')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('key_person_profit');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                关键人分润
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount emerald card-amount-link" id="ovKeyPersonProfit" href="/project_canvas" title="点击查看关键人分润明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('key_person_profit');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">Σ 关键人1/2/3未税分成（跨主体联动项目：对方项目在当前筛选期间内才并入合并利润池）</div>
+        </div>
+
+        <!-- 14. 税收筹划 -->
+        <div class="bento-card overview-card" onclick="openDetailModal('tax_planning_expense')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('tax_planning_expense');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>
+                税收筹划
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">详情 →</span>
+            </div>
+            <a class="card-amount rose card-amount-link" id="ovTaxPlanningExpense" href="/project_canvas" title="点击查看税收筹划明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('tax_planning_expense');"><div class="skeleton skeleton-amount"></div></a>
+            <div class="card-sub-text">∑ 实际采购付款/支出流水</div>
+        </div>
+
+        <!-- 15. 服务项目汇总（原下方 Bento 网格 Card 3 移动至此） -->
+        <div class="bento-card overview-card" onclick="openDetailModal('service_summary')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('service_summary');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>
+                服务项目汇总
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">点击查看详情 →</span>
+            </div>
+            <a class="ticket-amount-primary teal" id="serviceProjectAmountLink" href="/project_canvas?filter=service_project" title="查看服务项目明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('service_summary');">-</a>
+            <div class="ticket-count-sub">共 <span class="count-num" id="serviceProjectCount">-</span> 条服务项目对账记录（销售合同金额合计）</div>
+        </div>
+
+    </div>
+
+    <!-- Bento Grid -->
+    <div class="bento-grid">
+
+        <!-- Card 1: 上家欠票 (进项) -->
+        <div class="bento-card" onclick="openDetailModal('supplier_missing')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('supplier_missing');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                上家欠票 (进项)
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">点击查看详情 →</span>
+            </div>
+            <!-- 金额大字，可穿透 -->
+            <a class="ticket-amount-primary violet" id="missingInAmountLink" href="/project_canvas" title="查看欠票明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('supplier_missing');">-</a>
+            <div class="ticket-count-sub">共 <span class="count-num" id="missingInCount">-</span> 个项目有银行付款但未收到进项发票</div>
+        </div>
+
+        <!-- Card 2: 待对外开票 (销项) -->
+        <div class="bento-card" onclick="openDetailModal('pending_open')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetailModal('pending_open');}">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                待对外开票 (销项)
+                <span style="margin-left:auto;font-size:11px;color:var(--c-71717a);">点击查看详情 →</span>
+            </div>
+            <!-- 金额大字，可穿透 -->
+            <a class="ticket-amount-primary sky" id="pendingOutAmountLink" href="/project_canvas" title="查看待开票明细" onclick="event.preventDefault();event.stopPropagation();openDetailModal('pending_open');">-</a>
+            <div class="ticket-count-sub">共 <span class="count-num" id="pendingOutCount">-</span> 个项目已收款但尚未开出销项发票</div>
+        </div>
+
+        <!-- Card 3: 最新入槽数据 -->
+        <div class="bento-card wide">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                最新入槽数据
+            </div>
+            <div class="recent-list" id="recentSlotsList">
+                <div class="skeleton skeleton-row"></div>
+                <div class="skeleton skeleton-row"></div>
+                <div class="skeleton skeleton-row"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ══ 进阶区块 ══ -->
+
+    <!-- 分隔线：税务监控 -->
+    <div class="section-divider">
+        <span class="section-divider-label">税务监控</span>
+        <div class="section-divider-line"></div>
+    </div>
+
+    <!-- Bento Grid: 税务 + 发票穿透 -->
+    <div class="bento-grid" style="padding-top: 0; padding-bottom: 0;">
+
+        <!-- 本月预估增值税 -->
+        <div class="bento-card">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="18"/></svg>
+                本月预估增值税
+            </div>
+            <div class="vat-amount neutral" id="vatEstimated">-</div>
+            <div class="card-sub-text" id="vatMonth">-</div>
+            <div class="vat-row">
+                <div class="vat-pill out">销项税 <span id="vatOut">-</span></div>
+                <div class="vat-pill in">进项税 <span id="vatIn">-</span></div>
+            </div>
+            <!-- 分主体税务预警（by_company，all 模式下显示） -->
+            <div class="vat-by-company" id="vatByCompany" style="display:none;">
+                {% for e in entities %}
+                <div class="vat-co-card">
+                    <div class="vat-co-label ent-{{ e.theme }}">{{ e.short_name }}</div>
+                    <div class="vat-co-amount" data-vat-entity="{{ e.code }}">-</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- 上家欠票清单 -->
+        <div class="bento-card">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                上家欠票清单
+                <span style="margin-left:auto;font-size:11px;color:var(--c-52525b);" id="oweInvoiceCount">0 项</span>
+            </div>
+            <div class="drill-total-bar">
+                <span class="drill-total-label">欠票总额</span>
+                <span class="drill-total-val rose" id="oweInvoiceTotal">-</span>
+            </div>
+            <div class="drill-list" id="oweInvoiceList">
+                <div class="empty-state">加载中...</div>
+            </div>
+        </div>
+
+        <!-- 待开票清单 -->
+        <div class="bento-card">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>
+                待开票清单
+                <span style="margin-left:auto;font-size:11px;color:var(--c-52525b);" id="pendingIssueCount">0 项</span>
+            </div>
+            <div class="drill-total-bar">
+                <span class="drill-total-label">待开票总额</span>
+                <span class="drill-total-val yellow" id="pendingIssueTotal">-</span>
+            </div>
+            <div class="drill-list" id="pendingIssueList">
+                <div class="empty-state">加载中...</div>
+            </div>
+        </div>
+
+        <!-- 占位，使4列对齐 -->
+        <div class="bento-card" style="visibility:hidden; padding:0; border-color:transparent; background:transparent;"></div>
+
+    </div>
+
+    <!-- 分隔线：分账看板 -->
+    <div class="section-divider" style="margin-top: 16px;">
+        <span class="section-divider-label">分账看板</span>
+        <div class="section-divider-line"></div>
+    </div>
+
+    <div class="bento-grid" style="padding-top: 0; padding-bottom: 0;">
+
+        <!-- 关键人分成 -->
+        <div class="bento-card large">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                关键人分成
+            </div>
+            <div class="commission-summary" id="kpSummary">
+                <div class="cs-pill"><div class="cs-label">分成总额</div><div class="cs-value total" id="kpTotal">-</div></div>
+                <div class="cs-pill"><div class="cs-label">待发放</div><div class="cs-value pending" id="kpPending">-</div></div>
+            </div>
+            <div class="commission-person" id="kpList">
+                <div class="empty-state">暂无数据</div>
+            </div>
+        </div>
+
+        <!-- 销售分成 -->
+        <div class="bento-card large">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                销售代表分成
+            </div>
+            <div class="commission-summary" id="srSummary">
+                <div class="cs-pill"><div class="cs-label">奖金总额</div><div class="cs-value total" id="srTotal">-</div></div>
+                <div class="cs-pill"><div class="cs-label">待发放</div><div class="cs-value pending" id="srPending">-</div></div>
+            </div>
+            <div class="commission-person" id="srList">
+                <div class="empty-state">暂无数据</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 分隔线：利润分账监控 -->
+    <div class="section-divider" style="margin-top: 16px;">
+        <span class="section-divider-label">利润分账监控</span>
+        <div class="section-divider-line"></div>
+    </div>
+
+    <div class="bento-grid" style="padding-top: 0; padding-bottom: 0;">
+        <!-- 利润分账汇总卡 -->
+        <div class="bento-card wide">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                利润分账总额
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px;" id="profitSummaryRow">
+                <div class="cs-pill" style="flex:1;min-width:140px;">
+                    <div class="cs-label">总利润</div>
+                    <div class="cs-value total" style="font-size:28px;" id="profitTotal">-</div>
+                </div>
+                <div class="cs-pill" style="flex:1;min-width:140px;">
+                    <div class="cs-label">已发放分成</div>
+                    <div class="cs-value" style="font-size:28px;color:var(--c-4ade80);" id="profitPaid">-</div>
+                </div>
+                <div class="cs-pill" style="flex:1;min-width:140px;">
+                    <div class="cs-label">待发放分成</div>
+                    <div class="cs-value pending" style="font-size:28px;" id="profitPending">-</div>
+                </div>
+                <div class="cs-pill" style="flex:1;min-width:140px;">
+                    <div class="cs-label">分成发放率</div>
+                    <div class="cs-value" style="font-size:28px;color:var(--c-818cf8);" id="profitPaidRate">-</div>
+                </div>
+            </div>
+            <!-- 进度条 -->
+            <div class="progress-bar-container" style="height:6px;">
+                <div class="progress-bar-fill" id="profitPaidProgress"
+                     style="width:0%;background:linear-gradient(90deg,var(--c-4ade80),var(--c-34d399));"></div>
+            </div>
+            <div class="progress-label" style="margin-top:6px;">
+                <span style="color:var(--c-52525b);font-size:11px;">已发放 / 总分成</span>
+                <span id="profitPaidProgressLabel" style="font-size:11px;color:var(--c-52525b);">-</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分隔线：销售分析 -->
+    <div class="section-divider" style="margin-top: 16px;">
+        <span class="section-divider-label">销售分析</span>
+        <div class="section-divider-line"></div>
+    </div>
+
+    <div class="bento-grid" style="padding-top: 0; padding-bottom: 48px;">
+
+        <!-- 月度销售额趋势 -->
+        <div class="bento-card large">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                月度销售额趋势
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="salesTrendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 销售排行榜（列表，含 业绩 + 毛利率） -->
+        <div class="bento-card large">
+            <div class="card-label">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                销售人员排行榜
+            </div>
+            <!-- 表头 -->
+            <div style="display:grid;grid-template-columns:1.5rem 1fr auto auto;gap:8px;padding:0 4px 8px;border-bottom:1px solid var(--c-r255-255-255-a0_05);">
+                <span style="font-size:10px;color:var(--c-3f3f46);">#</span>
+                <span style="font-size:10px;color:var(--c-3f3f46);">销售员</span>
+                <span style="font-size:10px;color:var(--c-3f3f46);text-align:right;">本期业绩</span>
+                <span style="font-size:10px;color:var(--c-3f3f46);text-align:right;">毛利率</span>
+            </div>
+            <div id="repRankingList" style="margin-top:4px;display:flex;flex-direction:column;gap:2px;">
+                <div class="empty-state">加载中...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ══ 双公司对比图表（company=all 时显示）══ -->
+    <div id="companyCompareSection" style="display:none;">
+
+        <div class="section-divider" style="margin-top:0;">
+            <span class="section-divider-label">主体对比</span>
+            <div class="section-divider-line"></div>
+        </div>
+
+        <div class="bento-grid" style="padding-top:0; padding-bottom:48px;">
+
+            <!-- Side-by-side 销售额/利润对比柱状图 -->
+            <div class="bento-card large">
+                <div class="card-label">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="4" height="18"/><rect x="10" y="8" width="4" height="13"/><rect x="18" y="13" width="4" height="8"/></svg>
+                    <span id="companyBarTitle">主体对比</span>：销售额 & 利润对比
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="companyBarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 业务占比饼图 -->
+            <div class="bento-card large">
+                <div class="card-label">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                    总业务额占比
+                </div>
+                <!-- 占比数字摘要 -->
+                <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap;" id="companyShareSummary">
+                    {% for e in entities %}
+                    <div class="ent-{{ e.theme }}" style="display:flex;align-items:center;gap:8px;">
+                        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ent-fg);"></span>
+                        <span style="font-size:12px;color:var(--c-a1a1aa);">{{ e.short_name }}</span>
+                        <span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--ent-fg);" data-pct-entity="{{ e.code }}">-</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="chart-wrapper" style="max-height:220px;">
+                    <canvas id="companyPieChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ══ 管理支出区块 ══ -->
+    <div id="expenseSection">
+
+        <div class="section-divider" style="margin-top:0;">
+            <span class="section-divider-label">管理支出</span>
+            <div class="section-divider-line"></div>
+        </div>
+
+        <div class="bento-grid" style="padding-top:0; padding-bottom:0;">
+
+            <!-- 净利润估算大卡 -->
+            <div class="bento-card large" id="netProfitCard">
+                <div class="card-label">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    净利润估算
+                    <span class="expense-period-badge" id="expensePeriodBadge" style="margin-left:auto;font-size:10px;padding:2px 8px;border-radius:100px;background:var(--c-r255-255-255-a0_04);border:1px solid var(--c-r255-255-255-a0_06);color:var(--c-52525b);">-</span>
+                </div>
+                <!-- 净利润数字 -->
+                <div style="display:flex;align-items:baseline;gap:10px;margin:12px 0 4px;">
+                    <div class="vat-amount neutral" id="netProfitAmount" style="font-size:clamp(22px,3vw,32px);">-</div>
+                    <div style="font-size:11px;color:var(--c-52525b);">本月净利润</div>
+                </div>
+                <!-- 拆分进度条 -->
+                <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;" id="netProfitBreakdown">
+                    <!-- 毛利润 -->
+                    <div>
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                            <span style="font-size:11px;color:var(--c-71717a);">业务毛利润</span>
+                            <span class="mono-val" id="netGrossProfit" style="font-size:12px;color:var(--c-4ade80);">-</span>
+                        </div>
+                        <div style="height:4px;background:var(--c-r255-255-255-a0_04);border-radius:2px;overflow:hidden;">
+                            <div id="netGrossProfitBar" style="height:100%;width:0%;background:var(--c-4ade80);border-radius:2px;transition:width 0.6s ease;"></div>
+                        </div>
+                    </div>
+                    <!-- 工资 -->
+                    <div>
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                            <span style="font-size:11px;color:var(--c-71717a);">工资支出</span>
+                            <span class="mono-val" id="netSalary" style="font-size:12px;color:var(--c-f87171);">-</span>
+                        </div>
+                        <div style="height:4px;background:var(--c-r255-255-255-a0_04);border-radius:2px;overflow:hidden;">
+                            <div id="netSalaryBar" style="height:100%;width:0%;background:var(--c-f87171);border-radius:2px;transition:width 0.6s ease;"></div>
+                        </div>
+                    </div>
+                    <!-- 手续费 -->
+                    <div>
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                            <span style="font-size:11px;color:var(--c-71717a);">手续费</span>
+                            <span class="mono-val" id="netFinanceFee" style="font-size:12px;color:var(--c-fb923c);">-</span>
+                        </div>
+                        <div style="height:4px;background:var(--c-r255-255-255-a0_04);border-radius:2px;overflow:hidden;">
+                            <div id="netFinanceFeeBar" style="height:100%;width:0%;background:var(--c-fb923c);border-radius:2px;transition:width 0.6s ease;"></div>
+                        </div>
+                    </div>
+                    <!-- 行政 -->
+                    <div>
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                            <span style="font-size:11px;color:var(--c-71717a);">行政费用</span>
+                            <span class="mono-val" id="netAdmin" style="font-size:12px;color:var(--c-94a3b8);">-</span>
+                        </div>
+                        <div style="height:4px;background:var(--c-r255-255-255-a0_04);border-radius:2px;overflow:hidden;">
+                            <div id="netAdminBar" style="height:100%;width:0%;background:var(--c-94a3b8);border-radius:2px;transition:width 0.6s ease;"></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 合计支出行 -->
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:10px;border-top:1px solid var(--c-r255-255-255-a0_05);">
+                    <span style="font-size:11px;color:var(--c-52525b);">合计支出</span>
+                    <span class="mono-val" id="netTotalExpense" style="font-size:13px;color:var(--c-f87171);font-weight:600;">-</span>
+                </div>
+            </div>
+
+            <!-- 工资明细卡 -->
+            <div class="bento-card">
+                <div class="card-label">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
+                    工资支出
+                </div>
+                <div class="expense-stat-total" id="salaryTotal">-</div>
+                <div class="card-sub-text" id="salaryCount">- 项</div>
+                <div class="expense-item-list" id="salaryList">
+                    <div class="empty-state">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 手续费明细卡 -->
+            <div class="bento-card">
+                <div class="card-label">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                    手续费
+                </div>
+                <div class="expense-stat-total" id="financeFeeTotal">-</div>
+                <div class="card-sub-text" id="financeFeeCount">- 项</div>
+                <div class="expense-item-list" id="financeFeeList">
+                    <div class="empty-state">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 行政费用明细卡 -->
+            <div class="bento-card">
+                <div class="card-label">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                    行政费用
+                </div>
+                <div class="expense-stat-total" id="adminTotal">-</div>
+                <div class="card-sub-text" id="adminCount">- 项</div>
+                <div class="expense-item-list" id="adminList">
+                    <div class="empty-state">加载中...</div>
+                </div>
+            </div>
+
+        </div>
+        <!-- 无数据提示（category 未迁移时显示） -->
+        <div id="expenseNoData" style="display:none;text-align:center;padding:40px 24px;color:var(--c-3f3f46);font-size:13px;">
+            暂无管理支出数据。请在项目看板中为项目设置分类（工资 / 手续费 / 行政费用）。
+        </div>
+
+    </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    function formatCurrency(amount) {
+        if (amount == null || isNaN(amount)) return '\u00A50.00';
+        const n = Number(amount);
+        if (n === 0) return '\u00A50.00';
+        return '\u00A5' + n.toLocaleString('zh-CN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    // loadDashboard 由下方 filterState 模块中的带日期参数版本覆盖定义
+    // 此占位符确保 setInterval(loadDashboard, 30000) 在覆盖前不会报错
+    let loadDashboard = async function() {};
+
+    // ════════════════════════════════════════════════════════════
+    //  多维度时间筛选状态管理
+    // ════════════════════════════════════════════════════════════
+
+    const QUARTER_MONTHS = { 1: [1,2,3], 2: [4,5,6], 3: [7,8,9], 4: [10,11,12] };
+
+    // ── 全局筛选状态 ─────────────────────────────────────────────
+    const filterState = {
+        year:     new Date().getFullYear(),
+        months:   [],        // 空数组 = 全年
+        activeQ:  null,      // null = 无季度选中
+        company:  'all',     // all | 任一已启用主体编码
+        consolidate: true,   // 合并口径：剔除已关联项目的内部往来
+    };
+
+    function onConsolidateChange(checked) {
+        filterState.consolidate = !!checked;
+        triggerFilteredLoad();
+    }
+
+    // ── 公司切换（桌面端，立即触发）─────────────────────────
+    function onCompanyClick(co) {
+        filterState.company = co;
+        syncCompanyUI();
+        triggerFilteredLoad();
+    }
+    function onCompanyClickMobile(co) {
+        filterState.company = co;
+        syncCompanyUI();
+        // 移动端等 Apply 按钮触发
+    }
+
+    // ── 同步公司 UI 状态 ──────────────────────────────────
+    function syncCompanyUI() {
+        const co = filterState.company;
+
+        // 按钮激活
+        document.querySelectorAll('.company-btn').forEach(btn => {
+            const key = btn.dataset.co || btn.dataset.com;
+            btn.classList.toggle('active', key === co);
+        });
+
+        // body 主色调 class：co-active + ent-<theme>
+        Array.from(document.body.classList).forEach(cls => {
+            if (cls === 'co-active' || cls.startsWith('ent-')) document.body.classList.remove(cls);
+        });
+        if (co !== 'all') {
+            document.body.classList.add('co-active', getEntityThemeClass(co));
+        }
+
+        // header badge
+        document.querySelectorAll('[data-badge]').forEach(el => {
+            el.classList.toggle('visible', el.dataset.badge === co);
+        });
+
+        // 双公司对比图表区块（仅 all 时显示）
+        document.getElementById('companyCompareSection').style.display = co === 'all' ? '' : 'none';
+
+        // 分税预警（仅 all 时展示）
+        document.getElementById('vatByCompany').style.display = co === 'all' ? '' : 'none';
+    }
+
+    // ── 从 URL 恢复筛选状态 ──────────────────────────────────────────
+    function restoreFilterFromURL() {
+        const params = new URLSearchParams(window.location.search);
+        const y = parseInt(params.get('year'));
+        if (y && y >= 2024 && y <= new Date().getFullYear()) {
+            filterState.year = y;
+        }
+        const m = params.get('months');
+        if (m) {
+            filterState.months = m.split(',').map(Number).filter(n => n >= 1 && n <= 12);
+        }
+        const co = params.get('company');
+        if (co && ['all', ...getEntityCodes()].includes(co)) {
+            filterState.company = co;
+        }
+    }
+
+    // ── 同步状态到 URL（不刷新页面）────────────────────────────
+    function syncFilterToURL() {
+        const params = new URLSearchParams(window.location.search);
+        params.set('year', filterState.year);
+        if (filterState.months.length > 0) {
+            params.set('months', filterState.months.join(','));
+        } else {
+            params.delete('months');
+        }
+        if (filterState.company !== 'all') {
+            params.set('company', filterState.company);
+        } else {
+            params.delete('company');
+        }
+        const newURL = window.location.pathname + '?' + params.toString();
+        history.replaceState(null, '', newURL);
+    }
+
+    // ── 将筛选状态转换为 API 参数 start_date / end_date ────────
+    function filterStateToDateRange() {
+        const y = filterState.year;
+        const months = filterState.months.length > 0
+            ? [...filterState.months].sort((a, b) => a - b)
+            : Array.from({length: 12}, (_, i) => i + 1);
+
+        const minM = months[0];
+        const maxM = months[months.length - 1];
+
+        const pad = n => String(n).padStart(2, '0');
+        const lastDay = new Date(y, maxM, 0).getDate();  // 该月最后一天
+
+        return {
+            start_date: `${y}-${pad(minM)}-01`,
+            end_date:   `${y}-${pad(maxM)}-${lastDay}`,
+        };
+    }
+
+    // ── 初始化年份下拉 ────────────────────────────────────────
+    function initYearSelect() {
+        const curY = new Date().getFullYear();
+        const opts = [];
+        for (let y = curY; y >= 2024; y--) {
+            opts.push(`<option value="${y}" ${y === filterState.year ? 'selected' : ''}>${y} 年</option>`);
+        }
+        ['filterYear', 'filterYearMobile'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = opts.join('');
+        });
+    }
+
+    // ── 初始化月份多选 ───────────────────────────────────────────
+    function initMonthPicker() {
+        const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+        const makeChips = (containerId) => {
+            const el = document.getElementById(containerId);
+            if (!el) return;
+            el.innerHTML = months.map((label, i) => {
+                const m = i + 1;
+                const active = filterState.months.includes(m) ? ' active' : '';
+                return `<span class="month-chip${active}" data-month="${m}" onclick="onMonthChipClick(this, '${containerId}')">${label}</span>`;
+            }).join('');
+        };
+        makeChips('monthPicker');
+        makeChips('monthPickerMobile');
+    }
+
+    // ── 更新月份 chip 与季度按钮的视觉状态 ────────────────────
+    function syncFilterUI() {
+        // 月份 chips（桌面 + 移动）
+        ['monthPicker', 'monthPickerMobile'].forEach(containerId => {
+            document.querySelectorAll(`#${containerId} .month-chip`).forEach(chip => {
+                const m = parseInt(chip.dataset.month);
+                chip.classList.toggle('active', filterState.months.includes(m));
+            });
+        });
+
+        // 季度按钮
+        document.querySelectorAll('.quarter-btn').forEach(btn => {
+            const q = parseInt(btn.dataset.q || btn.dataset.qm);
+            const qMonths = QUARTER_MONTHS[q];
+            const isActive = qMonths && qMonths.every(m => filterState.months.includes(m));
+            btn.classList.toggle('active', isActive);
+        });
+
+        // 移动端 year select 同步
+        const mobY = document.getElementById('filterYearMobile');
+        if (mobY) mobY.value = filterState.year;
+
+        // 重置按钮 & 激活 pill
+        const hasFilter = filterState.months.length > 0 || filterState.year !== new Date().getFullYear();
+        const resetBtn  = document.getElementById('filterResetBtn');
+        const pill      = document.getElementById('filterActivePill');
+        const mobileBtn = document.getElementById('filterMobileToggle');
+
+        resetBtn.classList.toggle('has-filter', hasFilter);
+        mobileBtn.classList.toggle('has-filter', hasFilter);
+
+        if (hasFilter) {
+            let pillText = filterState.year + ' 年';
+            if (filterState.months.length > 0) {
+                if (filterState.months.length <= 4) {
+                    pillText += ' · ' + filterState.months.map(m => m + '月').join(' ');
+                } else {
+                    pillText += ' · ' + filterState.months.length + ' 个月';
+                }
+            }
+            document.getElementById('filterActivePillText').textContent = pillText;
+            pill.classList.add('visible');
+        } else {
+            pill.classList.remove('visible');
+        }
+    }
+
+    // ── 事件处理：年份变化 ───────────────────────────────────────
+    function onFilterChange() {
+        filterState.year = parseInt(document.getElementById('filterYear').value);
+        filterState.activeQ = null;
+        syncFilterUI();
+        triggerFilteredLoad();
+    }
+
+    // ── 事件处理：季度点击（桌面）──────────────────────────────
+    function onQuarterClick(q) {
+        const qMonths = QUARTER_MONTHS[q];
+        const alreadyActive = qMonths.every(m => filterState.months.includes(m));
+        if (alreadyActive) {
+            // 再次点击取消该季度
+            filterState.months = filterState.months.filter(m => !qMonths.includes(m));
+            filterState.activeQ = null;
+        } else {
+            // 选中该季度（替换其他月份）
+            filterState.months = [...qMonths];
+            filterState.activeQ = q;
+        }
+        syncFilterUI();
+        triggerFilteredLoad();
+    }
+
+    // ── 事件处理：季度点击（移动端，不立即请求，等 Apply）──────
+    function onQuarterClickMobile(q) {
+        const qMonths = QUARTER_MONTHS[q];
+        const alreadyActive = qMonths.every(m => filterState.months.includes(m));
+        filterState.months = alreadyActive ? filterState.months.filter(m => !qMonths.includes(m)) : [...qMonths];
+        syncFilterUI();
+    }
+
+    // ── 事件处理：月份 chip 点击 ───────────────────────────────
+    function onMonthChipClick(el, containerId) {
+        const m = parseInt(el.dataset.month);
+        const idx = filterState.months.indexOf(m);
+        if (idx >= 0) {
+            filterState.months.splice(idx, 1);
+        } else {
+            filterState.months.push(m);
+            filterState.months.sort((a, b) => a - b);
+        }
+        filterState.activeQ = null;
+        syncFilterUI();
+        // 桌面端立即触发，移动端等 Apply
+        if (containerId === 'monthPicker') triggerFilteredLoad();
+    }
+
+    // ── 重置筛选 ──────────────────────────────────────────────
+    function resetFilter() {
+        filterState.year   = new Date().getFullYear();
+        filterState.months = [];
+        filterState.activeQ = null;
+        document.getElementById('filterYear').value = filterState.year;
+        syncFilterUI();
+        triggerFilteredLoad();
+    }
+
+    // ── 移动端抽屉 ────────────────────────────────────────────
+    function openFilterDrawer() {
+        document.getElementById('filterDrawerOverlay').classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+    function closeFilterDrawer() {
+        document.getElementById('filterDrawerOverlay').classList.remove('open');
+        document.body.style.overflow = '';
+    }
+    function onDrawerOverlayClick(e) {
+        if (e.target === document.getElementById('filterDrawerOverlay')) closeFilterDrawer();
+    }
+    function syncFromMobile() {
+        filterState.year = parseInt(document.getElementById('filterYearMobile').value);
+        document.getElementById('filterYear').value = filterState.year;
+        syncFilterUI();
+    }
+    function applyDrawerFilter() {
+        // 同步桌面端 year select
+        document.getElementById('filterYear').value = filterState.year;
+        closeFilterDrawer();
+        triggerFilteredLoad();
+    }
+
+    // ── 骨架屏：加载时给卡片加 loading 类 ───────────────────
+    function setCardsLoading(loading) {
+        document.querySelectorAll('.bento-card').forEach(card => {
+            card.classList.toggle('card-loading', loading);
+        });
+    }
+
+    // ── 核心：带筛选参数的数据加载 ───────────────────────────
+    let _loadTimer = null;
+    function triggerFilteredLoad() {
+        syncFilterToURL();
+        syncFilterUI();
+        clearTimeout(_loadTimer);
+        _loadTimer = setTimeout(() => {
+            setCardsLoading(true);
+            loadDashboard();
+            loadAdvanced();
+            loadExpense();
+        }, 120);   // 120ms 防抖，避免连续点击多次请求
+    }
+
+    // ── 覆盖 loadDashboard：注入日期参数 ─────────────────────
+    const _origLoadDashboard = loadDashboard;
+    loadDashboard = async function() {
+        try {
+            const { start_date, end_date } = filterStateToDateRange();
+            // 服务项目汇总卡片单独用 year/months 精确匹配对账期间（reconciliation_year/month），
+            // 而不是复用发票日期的 start_date/end_date 近似范围（不连续多选月份时会误包含中间月份）。
+            const svcMonths = filterState.months.length > 0 ? filterState.months.join(',') : '';
+            const url = `/api/dashboard/summary?start_date=${encodeURIComponent(start_date)}&end_date=${encodeURIComponent(end_date)}&company=${encodeURIComponent(filterState.company)}&year=${encodeURIComponent(filterState.year)}&months=${encodeURIComponent(svcMonths)}${filterState.company === 'all' ? `&consolidate=${filterState.consolidate ? 1 : 0}` : ''}`;
+            const res    = await fetch(url);
+            const result = await res.json();
+
+            setCardsLoading(false);
+
+            if (!result.success) return;
+            const d = result.data;
+
+            const oweAmt  = d.owe_invoice      ? d.owe_invoice.amount      : (d.missing_in_invoice_amount || 0);
+            const oweCnt  = d.owe_invoice      ? d.owe_invoice.count       : (d.missing_in_invoices || 0);
+            const issAmt  = d.pending_issue    ? d.pending_issue.amount    : (d.pending_out_invoice_amount || 0);
+            const issCnt  = d.pending_issue    ? d.pending_issue.count     : (d.pending_out_invoices || 0);
+            const svcAmt  = d.service_project_summary ? d.service_project_summary.amount : 0;
+            const svcCnt  = d.service_project_summary ? d.service_project_summary.count  : 0;
+
+            const payLink  = d.pending_payment ? d.pending_payment.filter_link  : '/project_canvas';
+            const recvLink = d.uncollected     ? d.uncollected.filter_link      : '/project_canvas';
+            const oweLink  = d.owe_invoice     ? d.owe_invoice.filter_link      : '/project_canvas';
+            const issLink  = d.pending_issue   ? d.pending_issue.filter_link    : '/project_canvas';
+            const svcLink  = d.service_project_summary ? d.service_project_summary.filter_link : '/project_canvas';
+
+            document.getElementById('totalProjects').textContent    = d.total_projects;
+            document.getElementById('completedProjects').textContent = d.completed_projects;
+            const rate = d.total_projects > 0 ? Math.round(d.completed_projects / d.total_projects * 100) : 0;
+            document.getElementById('completionRate').textContent = rate + '%';
+
+            document.getElementById('missingInAmountLink').innerHTML = formatCurrency(oweAmt);
+            document.getElementById('missingInAmountLink').href      = oweLink;
+            document.getElementById('missingInCount').textContent    = oweCnt;
+
+            document.getElementById('pendingOutAmountLink').innerHTML = formatCurrency(issAmt);
+            document.getElementById('pendingOutAmountLink').href      = issLink;
+            document.getElementById('pendingOutCount').textContent    = issCnt;
+
+            document.getElementById('serviceProjectAmountLink').innerHTML = formatCurrency(svcAmt);
+            document.getElementById('serviceProjectAmountLink').href      = svcLink;
+            document.getElementById('serviceProjectCount').textContent    = svcCnt;
+
+            // ── 企业整体经营与资金大盘（8 张核心指标卡）──────────────
+            const ov = d.overview_metrics || {};
+            document.getElementById('ovSalesContract').innerHTML    = formatCurrency(ov.sales_contract_total || 0);
+            document.getElementById('ovSalesReceived').innerHTML    = formatCurrency(ov.sales_received_total || 0);
+
+            const ovUncollectedEl = document.getElementById('ovSalesUncollected');
+            ovUncollectedEl.innerHTML = formatCurrency(ov.sales_uncollected_total || 0);
+            ovUncollectedEl.href      = recvLink;
+
+            document.getElementById('ovPurchaseContract').innerHTML = formatCurrency(ov.purchase_contract_total || 0);
+            document.getElementById('ovPurchasePaid').innerHTML     = formatCurrency(ov.purchase_paid_total || 0);
+
+            const ovPayableEl = document.getElementById('ovPurchasePayable');
+            ovPayableEl.innerHTML = formatCurrency(ov.purchase_payable_total || 0);
+            ovPayableEl.href      = payLink;
+
+            // 毛利润总计：正值绿色（盈利），负值玫红色（亏损）
+            const grossProfit = ov.gross_profit_total || 0;
+            const grossProfitEl = document.getElementById('ovGrossProfit');
+            grossProfitEl.innerHTML = formatCurrency(grossProfit);
+            grossProfitEl.className = 'card-amount ' + (grossProfit < 0 ? 'rose' : 'emerald');
+
+            // 纯利润总计（净利润）：核心大卡片，正值绿色（盈利），负值玫红色（亏损）
+            const netProfit = ov.net_profit_total || 0;
+            const netProfitEl = document.getElementById('ovNetProfit');
+            netProfitEl.innerHTML = formatCurrency(netProfit);
+            netProfitEl.className = 'card-amount ' + (netProfit < 0 ? 'rose' : 'emerald');
+
+            // 增值税汇总：正值（应缴）橙色，负值（留抵）绿色，与"本月预估增值税"卡片同色规则
+            const vatGrand = ov.vat_grand_total || 0;
+            const vatGrandEl = document.getElementById('ovVatGrand');
+            vatGrandEl.innerHTML = formatCurrency(vatGrand);
+            vatGrandEl.className = 'vat-amount ' + (vatGrand > 0 ? 'positive' : vatGrand < 0 ? 'negative' : 'neutral');
+
+            // ── 第四行：专项汇总（6 张新卡片，服务项目汇总已在上方赋值）──────
+            document.getElementById('ovPassthrough').innerHTML          = formatCurrency(ov.passthrough_total || 0);
+            document.getElementById('ovSalaryExpense').innerHTML        = formatCurrency(ov.salary_purchase_total || 0);
+            document.getElementById('ovAdminExpense').innerHTML         = formatCurrency(ov.admin_purchase_total || 0);
+            document.getElementById('ovFinanceFeeExpense').innerHTML    = formatCurrency(ov.finance_fee_purchase_total || 0);
+            document.getElementById('ovKeyPersonProfit').innerHTML      = formatCurrency(ov.key_person_profit_total || 0);
+            document.getElementById('ovTaxPlanningExpense').innerHTML   = formatCurrency(ov.tax_planning_purchase_total || 0);
+
+            const listEl = document.getElementById('recentSlotsList');
+            const slots  = d.recent_slots || [];
+            if (slots.length === 0) {
+                listEl.innerHTML = '<div class="empty-state">暂无入槽数据</div>';
+            } else {
+                listEl.innerHTML = slots.map(item => `
+                    <div class="recent-row">
+                        ${item.card_id ? `<span class="recent-id">${item.card_id}</span>` : ''}
+                        <span class="recent-desc">${item.project_name}</span>
+                        <span class="recent-type">${item.type}</span>
+                        <span class="recent-amount">${formatCurrency(item.amount)}</span>
+                        <span class="recent-tag">已入槽</span>
+                    </div>
+                `).join('');
+            }
+        } catch(e) {
+            setCardsLoading(false);
+            console.error('Dashboard load error:', e);
+        }
+    };
+
+    // ── 初始化 ────────────────────────────────────────────────
+    restoreFilterFromURL();
+    initYearSelect();
+    initMonthPicker();
+    syncFilterUI();
+    syncCompanyUI();   // 根据 URL ?company= 参数应用主色调 + 按钮状态
+
+    // 角色检查：管理支出（工资/手续费/行政费用）属于公司内部数据，销售不可见。
+    // 对应接口已在后端用 @require_roles('admin','finance') 拦截，这里仅做前端隐藏，避免展示空数据区块。
+    (async function() {
+        try {
+            const res = await fetch('/api/auth/me').then(r => r.json());
+            if (res && res.success && res.user && res.user.role === 'sales') {
+                const el = document.getElementById('expenseSection');
+                if (el) el.style.display = 'none';
+            }
+        } catch (e) { /* 静默失败，不影响仪表板其余功能 */ }
+    })();
+
+    // 页面加载时执行
+    loadDashboard();
+
+    // 每30秒自动刷新
+    setInterval(loadDashboard, 30000);
+
+    // ── Chart.js 实例（防止重复创建） ───────────────────────────
+    let _trendChart   = null;
+    let _rankingChart = null;
+
+    // ── 格式化工具 ────────────────────────────────────────────────
+    function fmtShort(val) {
+        if (Math.abs(val) >= 10000) return '¥' + (val / 10000).toFixed(1) + 'w';
+        return '¥' + val.toFixed(0);
+    }
+
+    // ── 渲染关键人 / 销售代表分成列表 ────────────────────────────
+    function renderPersonList(containerId, persons) {
+        const el = document.getElementById(containerId);
+        if (!persons || persons.length === 0) {
+            el.innerHTML = '<div class="empty-state">暂无分账数据</div>';
+            return;
+        }
+        el.innerHTML = persons.map((p, i) => `
+            <div>
+                <div class="person-row" onclick="toggleDetail('detail-${containerId}-${i}')">
+                    <div class="person-avatar">${(p.name || '?')[0]}</div>
+                    <div class="person-info">
+                        <div class="person-name">${p.name}</div>
+                        <div class="person-sub">共 ${p.detail.length} 笔 · 已发 ${formatCurrency(p.paid)}</div>
+                    </div>
+                    <div class="person-amounts">
+                        <div class="person-total">${formatCurrency(p.total)}</div>
+                        ${p.pending > 0
+                            ? `<div class="person-pending">待发 ${formatCurrency(p.pending)}</div>`
+                            : '<div class="person-pending" style="color:var(--c-4ade80)">已结清</div>'}
+                    </div>
+                </div>
+                <div class="person-detail" id="detail-${containerId}-${i}">
+                    ${p.detail.map(d => `
+                        <div class="detail-item ${d.paid ? '' : 'unpaid'}">
+                            <span>${d.project_name} <span style="color:var(--c-3f3f46)">${d.period}</span></span>
+                            <span>${formatCurrency(d.amount)} ${d.paid ? '' : '· 未发'}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function toggleDetail(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('open');
+    }
+
+    // ── 绘制月度趋势折线图 ───────────────────────────────────────
+    function renderTrendChart(data) {
+        const ctx = document.getElementById('salesTrendChart');
+        if (!ctx) return;
+        if (_trendChart) { _trendChart.destroy(); _trendChart = null; }
+
+        const labels  = data.map(d => d.period);
+        const sales   = data.map(d => d.sales);
+        const profits = data.map(d => d.profit);
+
+        _trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: '销售额',
+                        data: sales,
+                        borderColor: '#34d399',
+                        backgroundColor: 'rgba(52,211,153,0.06)',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        tension: 0.4,
+                        fill: true
+                    },
+                    {
+                        label: '毛利润',
+                        data: profits,
+                        borderColor: '#818cf8',
+                        backgroundColor: 'rgba(129,140,248,0.06)',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        tension: 0.4,
+                        fill: true
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { labels: { color: '#71717a', font: { size: 11 }, boxWidth: 12 } },
+                    tooltip: {
+                        backgroundColor: '#18181b',
+                        borderColor: 'rgba(255,255,255,0.06)',
+                        borderWidth: 1,
+                        titleColor: '#a1a1aa',
+                        bodyColor: '#e4e4e7',
+                        callbacks: { label: ctx => ' ' + formatCurrency(ctx.parsed.y).replace('¥','¥') }
+                    }
+                },
+                scales: {
+                    x: { ticks: { color: '#52525b', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.03)' } },
+                    y: { ticks: { color: '#52525b', font: { size: 10 }, callback: v => fmtShort(v) }, grid: { color: 'rgba(255,255,255,0.04)' } }
+                }
+            }
+        });
+    }
+
+    // ── 销售排行榜列表（替代柱状图，更易读） ─────────────────
+    function renderRepRankingList(data, showCompany) {
+        const el = document.getElementById('repRankingList');
+        if (!el) return;
+        if (!data || data.length === 0) {
+            el.innerHTML = '<div class="empty-state">暂无销售数据</div>';
+            return;
+        }
+        const maxSales = Math.max(...data.map(d => d.sales), 1);
+        el.innerHTML = data.map((rep, i) => {
+            const barPct = Math.round(rep.sales / maxSales * 100);
+            const marginColor = rep.margin_pct >= 30 ? '#4ade80'
+                              : rep.margin_pct >= 15 ? '#fbbf24' : '#f87171';
+            const rankColor = i === 0 ? '#fbbf24' : i === 1 ? '#a1a1aa' : i === 2 ? '#b45309' : '#3f3f46';
+            const coTag = showCompany && rep.company
+                ? `<span style="margin-left:5px;">${renderEntityTag(rep.company)}</span>`
+                : '';
+            return `
+            <div style="display:grid;grid-template-columns:1.5rem 1fr auto auto;gap:8px;
+                        align-items:center;padding:8px 4px;border-radius:6px;
+                        background:rgba(255,255,255,0.01);transition:background 0.15s;"
+                 onmouseover="this.style.background='rgba(255,255,255,0.04)'"
+                 onmouseout="this.style.background='rgba(255,255,255,0.01)'">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:12px;
+                             font-weight:700;color:${rankColor};text-align:center;">${i + 1}</span>
+                <div>
+                    <div style="font-size:13px;font-weight:500;color:#e4e4e7;margin-bottom:4px;">${rep.name}${coTag}</div>
+                    <div style="height:3px;background:rgba(255,255,255,0.05);border-radius:2px;overflow:hidden;">
+                        <div style="height:100%;width:${barPct}%;background:#818cf8;border-radius:2px;
+                                    transition:width 0.6s ease;"></div>
+                    </div>
+                    <div style="font-size:10px;color:#52525b;margin-top:3px;">${rep.count} 个项目</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:13px;
+                                font-weight:600;color:#e4e4e7;font-variant-numeric:tabular-nums;">
+                        ${fmtShort(rep.sales)}</div>
+                    <div style="font-size:10px;color:#52525b;margin-top:2px;">本期业绩</div>
+                </div>
+                <div style="text-align:right;min-width:48px;">
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:14px;
+                                font-weight:700;color:${marginColor};font-variant-numeric:tabular-nums;">
+                        ${rep.margin_pct}%</div>
+                    <div style="font-size:10px;color:#52525b;margin-top:2px;">毛利率</div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // ── 对比图表实例（防止重复创建）──────────────────────────
+    let _barChart  = null;
+    let _pieChart  = null;
+
+    // ── 渲染双公司对比柱状图 ─────────────────────────────────
+    function renderCompanyBarChart(bd) {
+        const ctx = document.getElementById('companyBarChart');
+        if (!ctx || !bd) return;
+        if (_barChart) { _barChart.destroy(); _barChart = null; }
+
+        const ents = getEntities();
+        const titleEl = document.getElementById('companyBarTitle');
+        if (titleEl) titleEl.textContent = ents.map(e => e.short_name).join(' vs ');
+        const chartDefaults = {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { labels: { color: '#71717a', font: { size: 11 }, boxWidth: 12 } },
+                tooltip: { backgroundColor: '#18181b', borderColor: 'rgba(255,255,255,0.06)', borderWidth: 1, titleColor: '#a1a1aa', bodyColor: '#e4e4e7' }
+            },
+            scales: {
+                x: { ticks: { color: '#52525b', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.03)' } },
+                y: { ticks: { color: '#52525b', font: { size: 11 }, callback: v => fmtShort(v) }, grid: { color: 'rgba(255,255,255,0.04)' } }
+            }
+        };
+
+        _barChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['销售额', '毛利润'],
+                datasets: ents.map(e => {
+                    const d = bd[e.code] || { sales: 0, profit: 0 };
+                    const p = getEntityPalette(e.code);
+                    return {
+                        label: e.short_name,
+                        data: [d.sales, d.profit],
+                        backgroundColor: `rgba(${p.rgb},0.25)`,
+                        borderColor: p.hex,
+                        borderWidth: 1.5,
+                        borderRadius: 5,
+                    };
+                })
+            },
+            options: chartDefaults
+        });
+    }
+
+    // ── 渲染占比饼图 ──────────────────────────────────────────
+    function renderCompanyPieChart(bd) {
+        const ctx = document.getElementById('companyPieChart');
+        if (!ctx || !bd) return;
+        if (_pieChart) { _pieChart.destroy(); _pieChart = null; }
+
+        const ents = getEntities();
+        const sales = ents.map(e => (bd[e.code] && bd[e.code].sales) || 0);
+        const total = sales.reduce((a, b) => a + b, 0);
+        const palettes = ents.map(e => getEntityPalette(e.code));
+
+        // 占比摘要
+        ents.forEach((e, i) => {
+            const el = document.querySelector(`[data-pct-entity="${e.code}"]`);
+            if (el) el.textContent = total > 0 ? Math.round(sales[i] / total * 100) + '%' : '-';
+        });
+
+        _pieChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ents.map(e => e.short_name),
+                datasets: [{
+                    data:            sales,
+                    backgroundColor: palettes.map(p => `rgba(${p.rgb},0.6)`),
+                    borderColor:     palettes.map(p => p.hex),
+                    borderWidth: 1.5,
+                    hoverOffset: 6,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                cutout: '65%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { backgroundColor: '#18181b', borderColor: 'rgba(255,255,255,0.06)', borderWidth: 1, titleColor: '#a1a1aa', bodyColor: '#e4e4e7' }
+                }
+            }
+        });
+    }
+
+    // ── 根据筛选状态计算 VAT 查询年月 ────────────────────────────
+    // 规则：单月选中 → 用该月；多月选中 → 用最后一个月；全年 → 今年用当前自然月，历史年用12个月
+    function _vatQueryYearMonth() {
+        const y = filterState.year;
+        const months = filterState.months;
+        if (months.length === 1) {
+            return { year: y, month: String(months[0]).padStart(2, '0') };
+        }
+        if (months.length > 1) {
+            return { year: y, month: String(Math.max(...months)).padStart(2, '0') };
+        }
+        const now = new Date();
+        const m = (y === now.getFullYear())
+            ? String(now.getMonth() + 1).padStart(2, '0')
+            : '12';
+        return { year: y, month: m };
+    }
+
+    // ── 主加载函数 ───────────────────────────────────────────────
+    async function loadAdvanced() {
+        try {
+            const { year: vatYear, month: vatMonth } = _vatQueryYearMonth();
+            // start_date/end_date：与 loadDashboard() 使用同一套筛选状态派生的日期范围，
+            // 用于让"发票穿透"清单（上家欠票/待对外开票）与其正上方基于同一范围
+            // 过滤的汇总卡片（Card 3/4）保持一致的口径。税务监控仍单独使用 year/month。
+            const { start_date, end_date } = filterStateToDateRange();
+            const url = `/api/dashboard/advanced?company=${encodeURIComponent(filterState.company)}`
+                      + `&year=${vatYear}&month=${vatMonth}`
+                      + `&start_date=${encodeURIComponent(start_date)}&end_date=${encodeURIComponent(end_date)}`;
+            const res    = await fetch(url);
+            const result = await res.json();
+            if (!result.success) return;
+            const d = result.data;
+
+            // 1. 税务监控
+            const vat = d.vat_monitor;
+            const vatEl = document.getElementById('vatEstimated');
+            vatEl.innerHTML = formatCurrency(vat.estimated_vat);
+            vatEl.className = 'vat-amount ' + (vat.estimated_vat > 0 ? 'positive' : vat.estimated_vat < 0 ? 'negative' : 'neutral');
+            // 动态标题：用后端返回的实际查询月份，确保与前端选择一致
+            document.getElementById('vatMonth').textContent = (vat.month || `${vatYear}-${vatMonth}`) + ' 预估';
+            document.getElementById('vatOut').innerHTML = formatCurrency(vat.out_tax);
+            document.getElementById('vatIn').innerHTML  = formatCurrency(vat.in_tax);
+
+            // 1b. 分主体税务预警（by_company）
+            if (vat.by_company && filterState.company === 'all') {
+                document.querySelectorAll('[data-vat-entity]').forEach(el => {
+                    const v = vat.by_company[el.dataset.vatEntity] || 0;
+                    el.innerHTML = formatCurrency(v);
+                    el.className = 'vat-co-amount ' + (v > 0 ? 'positive' : v < 0 ? 'negative' : 'zero');
+                });
+            }
+
+            // 2. 发票穿透（欠票清单增加公司列）
+            const owe = d.invoice_drill.owe_invoice;
+            document.getElementById('oweInvoiceCount').textContent = owe.count + ' 项';
+            document.getElementById('oweInvoiceTotal').innerHTML    = formatCurrency(owe.total);
+            document.getElementById('oweInvoiceList').innerHTML = owe.list.length
+                ? owe.list.map(r => {
+                    const coTag = renderEntityTag(r.company);
+                    return `<div class="drill-row">
+                        <span class="drill-name">${r.project_name}</span>
+                        ${filterState.company === 'all' ? coTag : ''}
+                        <span class="drill-amt">${formatCurrency(r.amount)}</span>
+                    </div>`;
+                }).join('')
+                : '<div class="empty-state">无欠票项目</div>';
+
+            const pend = d.invoice_drill.pending_issue;
+            document.getElementById('pendingIssueCount').textContent = pend.count + ' 项';
+            document.getElementById('pendingIssueTotal').innerHTML    = formatCurrency(pend.total);
+            document.getElementById('pendingIssueList').innerHTML = pend.list.length
+                ? pend.list.map(r => `
+                    <div class="drill-row">
+                        <span class="drill-name">${r.project_name}</span>
+                        <span class="drill-amt">${formatCurrency(r.amount)}</span>
+                    </div>`).join('')
+                : '<div class="empty-state">无待开票项目</div>';
+
+            // 3. 分账看板（仅展示，不修改分账逻辑）
+            const cb = d.commission_board;
+            document.getElementById('kpTotal').innerHTML   = formatCurrency(cb.kp_total);
+            document.getElementById('kpPending').innerHTML = formatCurrency(cb.kp_pending);
+            document.getElementById('srTotal').innerHTML   = formatCurrency(cb.sr_total);
+            document.getElementById('srPending').innerHTML = formatCurrency(cb.sr_pending);
+            renderPersonList('kpList', cb.key_persons);
+            renderPersonList('srList', cb.sales_reps);
+
+            // 3b. 利润分账汇总卡
+            const totalCommission = cb.kp_total + cb.sr_total;
+            const paidCommission  = (cb.kp_total - cb.kp_pending) + (cb.sr_total - cb.sr_pending);
+            const pendCommission  = cb.kp_pending + cb.sr_pending;
+            const paidRate        = totalCommission > 0 ? Math.round(paidCommission / totalCommission * 100) : 0;
+
+            const totalProfit = d.sales_analysis.monthly_trend.reduce((s, r) => s + r.profit, 0);
+            document.getElementById('profitTotal').innerHTML   = formatCurrency(totalProfit);
+            document.getElementById('profitPaid').innerHTML    = formatCurrency(paidCommission);
+            document.getElementById('profitPending').innerHTML = formatCurrency(pendCommission);
+            document.getElementById('profitPaidRate').textContent = paidRate + '%';
+            document.getElementById('profitPaidProgress').style.width = paidRate + '%';
+            document.getElementById('profitPaidProgressLabel').textContent = paidRate + '%';
+
+            // 4. 图表 + 排行榜（排行榜增加公司标签）
+            if (typeof Chart !== 'undefined') {
+                renderTrendChart(d.sales_analysis.monthly_trend);
+            }
+            renderRepRankingList(d.sales_analysis.rep_ranking, filterState.company === 'all');
+
+            // 5. 分成池（profit_pool）
+            if (d.profit_pool) {
+                const pp = d.profit_pool;
+                const ppTotal = pp.pending_amount + pp.paid_amount;
+                document.getElementById('profitPending').innerHTML = formatCurrency(pp.pending_amount);
+                document.getElementById('profitPaid').innerHTML    = formatCurrency(pp.paid_amount);
+                document.getElementById('profitTotal').innerHTML   = formatCurrency(ppTotal);
+                const ppRate = ppTotal > 0 ? Math.round(pp.paid_amount / ppTotal * 100) : 0;
+                document.getElementById('profitPaidRate').textContent             = ppRate + '%';
+                document.getElementById('profitPaidProgress').style.width        = ppRate + '%';
+                document.getElementById('profitPaidProgressLabel').textContent   = ppRate + '%';
+            }
+
+            // 6. 双公司对比图表（company=all 时渲染）
+            if (d.company_breakdown && filterState.company === 'all' && typeof Chart !== 'undefined') {
+                renderCompanyBarChart(d.company_breakdown);
+                renderCompanyPieChart(d.company_breakdown);
+            }
+
+        } catch (err) {
+            console.error('Advanced dashboard error:', err);
+        }
+    }
+
+    // ── 管理支出数据加载 ────────────────────────────────────────
+    async function loadExpense() {
+        try {
+            const { year: vatYear, month: vatMonth } = _vatQueryYearMonth();
+            const url = `/api/dashboard/expense?company=${encodeURIComponent(filterState.company)}&year=${vatYear}&month=${vatMonth}`;
+            const res    = await fetch(url);
+            const result = await res.json();
+            if (!result.success) return;
+            const d = result.data;
+
+            // 期间标签
+            const periodLabel = d.net_profit?.period || `${vatYear}-${vatMonth}`;
+            const periodEl = document.getElementById('expensePeriodBadge');
+            if (periodEl) periodEl.textContent = periodLabel;
+
+            // ── 三类明细卡渲染辅助 ──────────────────────────────
+            function renderExpenseList(listId, totalId, countId, items, color) {
+                const el = document.getElementById(listId);
+                if (!el) return;
+                if (!items || items.length === 0) {
+                    el.innerHTML = '<div class="empty-state">暂无数据</div>';
+                } else {
+                    el.innerHTML = items.map(it => `
+                        <div class="expense-item-row">
+                            <span class="expense-item-name" title="${it.name}">${it.name}</span>
+                            <span class="expense-item-amt" style="color:${color};">${formatCurrency(it.amount)}</span>
+                        </div>`).join('');
+                }
+                const tEl = document.getElementById(totalId);
+                const cEl = document.getElementById(countId);
+                const cat = d[listId.replace('List', '').replace('salary','salary').replace('financeFeeLis','finance_fee').replace('adminList','admin')];
+                // 从 d 读取正确的 key
+                const catKey = listId === 'salaryList' ? 'salary' : listId === 'financeFeeList' ? 'finance_fee' : 'admin';
+                if (tEl) { tEl.innerHTML = formatCurrency(d[catKey]?.total ?? 0); tEl.style.color = color; }
+                if (cEl) cEl.textContent = (d[catKey]?.count ?? 0) + ' 项';
+            }
+            renderExpenseList('salaryList',     'salaryTotal',     'salaryCount',     d.salary?.items,      'var(--c-f87171)');
+            renderExpenseList('financeFeeList',  'financeFeeTotal', 'financeFeeCount', d.finance_fee?.items, 'var(--c-fb923c)');
+            renderExpenseList('adminList',       'adminTotal',      'adminCount',      d.admin?.items,       'var(--c-94a3b8)');
+
+            // 是否有 category 数据（所有分类 total 均为 0 且 count 均为 0 时提示）
+            const hasAnyData = (d.salary?.count || 0) + (d.finance_fee?.count || 0) + (d.admin?.count || 0) > 0;
+            const noDataEl = document.getElementById('expenseNoData');
+            if (noDataEl) noDataEl.style.display = hasAnyData ? 'none' : '';
+
+            // ── 净利润估算大卡 ──────────────────────────────────
+            const np = d.net_profit || {};
+            const grossProfit  = np.gross_profit  || 0;
+            const salaryAmt    = np.salary        || 0;
+            const feeAmt       = np.finance_fee   || 0;
+            const adminAmt     = np.admin         || 0;
+            const totalExpense = np.total_expense || 0;
+            const netAmount    = np.net           || 0;
+
+            const netEl = document.getElementById('netProfitAmount');
+            if (netEl) {
+                netEl.innerHTML  = formatCurrency(netAmount);
+                netEl.className  = 'vat-amount ' + (netAmount > 0 ? 'negative' : netAmount < 0 ? 'positive' : 'neutral');
+                // 净利润：正数绿色（盈利），负数红色（亏损）
+                netEl.style.color = netAmount >= 0 ? 'var(--c-4ade80)' : 'var(--c-f87171)';
+                netEl.style.fontSize = 'clamp(22px,3vw,32px)';
+                netEl.classList.remove('positive','negative','neutral');
+            }
+
+            const base = Math.max(grossProfit, 1); // 防零除
+            function setPct(barId, valId, val, color) {
+                const pct = Math.min(Math.round(Math.abs(val) / base * 100), 100);
+                const b = document.getElementById(barId);
+                const v = document.getElementById(valId);
+                if (b) { b.style.width = pct + '%'; b.style.background = color; }
+                if (v) { v.innerHTML = formatCurrency(val); v.style.color = color; }
+            }
+            setPct('netGrossProfitBar',  'netGrossProfit',  grossProfit,  'var(--c-4ade80)');
+            setPct('netSalaryBar',       'netSalary',       salaryAmt,    'var(--c-f87171)');
+            setPct('netFinanceFeeBar',   'netFinanceFee',   feeAmt,       'var(--c-fb923c)');
+            setPct('netAdminBar',        'netAdmin',        adminAmt,     'var(--c-94a3b8)');
+
+            const teEl = document.getElementById('netTotalExpense');
+            if (teEl) teEl.innerHTML = formatCurrency(totalExpense);
+
+        } catch (err) {
+            console.error('[v0] loadExpense error:', err);
+        }
+    }
+
+    // Chart.js 加载后再执行
+    window.addEventListener('load', loadAdvanced);
+    window.addEventListener('load', loadExpense);
+    setInterval(loadAdvanced, 60000);
+    setInterval(loadExpense, 60000);
+</script>
+
+<!-- 卡片明细弹窗 -->
+<div class="detail-modal-overlay" id="detailModalOverlay" onclick="if(event.target===this) closeDetailModal();">
+    <div class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+        <div class="detail-modal-header">
+            <div class="detail-modal-header-top">
+                <div class="detail-modal-title-group">
+                    <span class="detail-modal-icon" id="detailModalIcon"></span>
+                    <h3 class="detail-modal-title" id="detailModalTitle">-</h3>
+                </div>
+                <button class="detail-modal-close" onclick="closeDetailModal()" aria-label="关闭">✕</button>
+            </div>
+            <div class="detail-modal-meta">
+                <span class="detail-modal-range" id="detailModalRange">-</span>
+                <span class="detail-modal-total-badge" id="detailModalTotalBadge">合计：¥0.00 ｜ 共 0 项</span>
+            </div>
+        </div>
+        <div class="detail-modal-body">
+            <input type="text" class="detail-modal-search" id="detailModalSearch"
+                   placeholder="按项目名称 / 公司名称搜索..." oninput="filterDetailRows(this.value)">
+            <div class="detail-modal-table-wrap">
+                <table class="detail-modal-table">
+                    <thead id="detailModalThead"></thead>
+                    <tbody id="detailModalTbody">
+                        <tr><td class="detail-modal-empty">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="detail-modal-footer">
+            <button class="detail-modal-btn secondary" onclick="exportDetailCSV()">导出当前明细 (CSV)</button>
+            <button class="detail-modal-btn primary" onclick="closeDetailModal()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ═══ 卡片明细弹窗逻辑 ═══════════════════════════════════════
+    const CARD_TYPE_META = {
+        pending_pay: {
+            title: '待付款金额', color: 'var(--c-f59e0b)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+            columns: [
+                { key: 'project_name',   label: '项目名称',   money: false, primary: true },
+                { key: 'counterparty',   label: '采购供应商', money: false },
+                { key: 'contract_amount', label: '采购合同金额', money: true },
+                { key: 'paid_amount',    label: '实际已付金额', money: true },
+                { key: 'diff_amount',    label: '待付差额',   money: true },
+            ],
+            actionLabel: '去对账 →', actionTarget: 'reconcile',
+        },
+        pending_receive: {
+            title: '销售未回款', color: 'var(--c-10b981)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+            columns: [
+                { key: 'project_name',    label: '项目名称',   money: false, primary: true },
+                { key: 'counterparty',    label: '销售客户/主体', money: false },
+                { key: 'contract_amount', label: '销售合同金额', money: true },
+                { key: 'received_amount', label: '实际已收金额', money: true },
+                { key: 'diff_amount',     label: '未回款差额', money: true },
+            ],
+            actionLabel: '去对账 →', actionTarget: 'reconcile',
+        },
+        sales_contract: {
+            title: '销售合同总额', color: 'var(--c-38bdf8)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+            columns: [
+                { key: 'project_name',    label: '项目名称', money: false, primary: true },
+                { key: 'counterparty',    label: '所属客户', money: false },
+                { key: 'contract_amount', label: '销售合同金额', money: true },
+                { key: 'period',          label: '签订/对账期间', money: false },
+            ],
+            actionLabel: '查看项目 →', actionTarget: 'canvas',
+        },
+        sales_received: {
+            title: '销售实收总额', color: 'var(--c-10b981)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+            columns: [
+                { key: 'project_name',    label: '项目名称', money: false, primary: true },
+                { key: 'counterparty',    label: '收款公司', money: false },
+                { key: 'received_amount', label: '实收金额', money: true },
+                { key: 'card_count',      label: '关联流水卡片数', money: false },
+            ],
+            actionLabel: '查看流水 →', actionTarget: 'canvas',
+        },
+        purchase_contract: {
+            title: '采购合同总额', color: 'var(--c-a78bfa)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>',
+            columns: [
+                { key: 'project_name',    label: '项目名称', money: false, primary: true },
+                { key: 'counterparty',    label: '供应商/进项单位', money: false },
+                { key: 'contract_amount', label: '采购合同金额', money: true },
+                { key: 'period',          label: '对账期间', money: false },
+            ],
+            actionLabel: '查看项目 →', actionTarget: 'canvas',
+        },
+        purchase_paid: {
+            title: '采购实付总额', color: 'var(--c-2dd4bf)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>',
+            columns: [
+                { key: 'project_name', label: '项目名称', money: false, primary: true },
+                { key: 'counterparty', label: '付款对象', money: false },
+                { key: 'paid_amount',  label: '实付金额', money: true },
+                { key: 'card_count',   label: '关联付款流水数', money: false },
+            ],
+            actionLabel: '查看流水 →', actionTarget: 'canvas',
+        },
+        supplier_missing: {
+            title: '上家欠票 (进项)', color: 'var(--c-a78bfa)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>',
+            columns: [
+                { key: 'project_name',   label: '项目名称',   money: false, primary: true },
+                { key: 'counterparty',   label: '采购付款公司', money: false },
+                { key: 'paid_amount',    label: '已付采购流水', money: true },
+                { key: 'invoice_amount', label: '已收进项发票', money: true },
+                { key: 'diff_amount',    label: '欠票金额',   money: true },
+            ],
+        },
+        pending_open: {
+            title: '待对外开票 (销项)', color: 'var(--c-38bdf8)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
+            columns: [
+                { key: 'project_name',     label: '项目名称',   money: false, primary: true },
+                { key: 'counterparty',     label: '付款客户名称', money: false },
+                { key: 'received_amount',  label: '已收银行流水', money: true },
+                { key: 'invoice_amount',   label: '已开销项发票', money: true },
+                { key: 'diff_amount',      label: '待开票金额', money: true },
+            ],
+        },
+        service_summary: {
+            title: '服务项目汇总', color: 'var(--c-2dd4bf)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>',
+            columns: [
+                { key: 'project_name',            label: '项目名称',   money: false, primary: true },
+                { key: 'counterparty',            label: '客户名称',   money: false },
+                { key: 'business_type',           label: '业务类型',   money: false },
+                { key: 'contract_amount',         label: '合同金额',   money: true },
+                { key: 'received_amount',         label: '已收款金额', money: true },
+                { key: 'reconciliation_status',   label: '对账状态',   money: false },
+            ],
+        },
+        passthrough: {
+            title: '过单留点', color: 'var(--c-38bdf8)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+            columns: [
+                { key: 'project_name',  label: '项目名称', money: false, primary: true },
+                { key: 'amount',        label: '过单留点金额', money: true },
+            ],
+        },
+        key_person_profit: {
+            title: '关键人分润', color: 'var(--c-10b981)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+            columns: [
+                { key: 'project_name',  label: '项目名称', money: false, primary: true },
+                { key: 'amount',        label: '关键人1/2/3未税分成', money: true },
+            ],
+        },
+        salary_expense: {
+            title: '工资', color: 'var(--c-a78bfa)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
+            columns: [
+                { key: 'project_name',  label: '项目名称', money: false, primary: true },
+                { key: 'amount',        label: '实际支出/付款金额', money: true },
+            ],
+        },
+        admin_expense: {
+            title: '办公', color: 'var(--c-2dd4bf)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><line x1="9" y1="9" x2="9" y2="9.01"/><line x1="9" y1="13" x2="9" y2="13.01"/><line x1="9" y1="17" x2="9" y2="17.01"/></svg>',
+            columns: [
+                { key: 'project_name',  label: '项目名称', money: false, primary: true },
+                { key: 'amount',        label: '实际支出/付款金额', money: true },
+            ],
+        },
+        finance_fee_expense: {
+            title: '财务费用', color: 'var(--c-f59e0b)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+            columns: [
+                { key: 'project_name',  label: '项目名称', money: false, primary: true },
+                { key: 'amount',        label: '实际支出/付款金额', money: true },
+            ],
+        },
+        tax_planning_expense: {
+            title: '税收筹划', color: 'var(--c-fb7185)',
+            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>',
+            columns: [
+                { key: 'project_name',  label: '项目名称', money: false, primary: true },
+                { key: 'amount',        label: '实际支出/付款金额', money: true },
+            ],
+        },
+    };
+
+    let _detailModalRows = [];
+    let _detailModalCurrentType = null;
+
+    function _detailModalCompanyLabel() {
+        if (typeof filterState === 'undefined') return '全部公司';
+        if (filterState.company && filterState.company !== 'all') {
+            return getEntityName(filterState.company);
+        }
+        return '全部公司';
+    }
+
+    function _detailModalPeriodLabel() {
+        if (typeof filterState === 'undefined') return '全部时间';
+        const parts = [];
+        if (filterState.year) parts.push(filterState.year + '年');
+        else return '全部时间';
+        if (filterState.months && filterState.months.length > 0) {
+            parts.push(filterState.months.map(m => m + '月').join('、'));
+        }
+        return parts.join(' · ');
+    }
+
+    async function openDetailModal(type) {
+        const meta = CARD_TYPE_META[type];
+        if (!meta) return;
+        _detailModalCurrentType = type;
+
+        document.getElementById('detailModalTitle').textContent = meta.title;
+        document.getElementById('detailModalIcon').innerHTML = meta.icon;
+        document.getElementById('detailModalIcon').style.color = meta.color;
+        document.getElementById('detailModalRange').textContent =
+            _detailModalPeriodLabel() + ' · ' + _detailModalCompanyLabel();
+        document.getElementById('detailModalSearch').value = '';
+        document.getElementById('detailModalTbody').innerHTML =
+            '<tr><td class="detail-modal-empty">加载中...</td></tr>';
+        _renderDetailModalThead(meta);
+
+        const overlay = document.getElementById('detailModalOverlay');
+        overlay.classList.add('open');
+        document.addEventListener('keydown', _detailModalEscHandler);
+
+        try {
+            const { start_date, end_date } = filterStateToDateRange();
+            const svcMonths = (typeof filterState !== 'undefined' && filterState.months.length > 0)
+                ? filterState.months.join(',') : '';
+            const params = new URLSearchParams({
+                type,
+                start_date, end_date,
+                company: (typeof filterState !== 'undefined') ? filterState.company : 'all',
+                year: (typeof filterState !== 'undefined') ? filterState.year : '',
+                months: svcMonths,
+                consolidate: (typeof filterState !== 'undefined' && !filterState.consolidate) ? '0' : '1',
+            });
+            if (params.get('company') !== 'all') params.delete('consolidate');
+            const res = await fetch(`/api/dashboard/detail?${params.toString()}`);
+            const result = await res.json();
+
+            if (!result.success) {
+                document.getElementById('detailModalTbody').innerHTML =
+                    '<tr><td class="detail-modal-empty">加载失败，请重试</td></tr>';
+                return;
+            }
+
+            const d = result.data;
+            _detailModalRows = Array.isArray(d.rows) ? d.rows : [];
+            document.getElementById('detailModalTotalBadge').textContent =
+                `合计：${formatCurrency(d.total_amount)} ｜ 共 ${d.total_count || 0} 项`;
+            _renderDetailModalRows(_detailModalRows, meta);
+        } catch (err) {
+            console.error('[v0] openDetailModal error:', err);
+            document.getElementById('detailModalTbody').innerHTML =
+                '<tr><td class="detail-modal-empty">加载失败，请重试</td></tr>';
+        }
+    }
+
+    function _renderDetailModalThead(meta) {
+        const thead = document.getElementById('detailModalThead');
+        const ths = meta.columns.map(c => `<th class="${c.money ? 'num' : ''}">${c.label}</th>`).join('');
+        thead.innerHTML = `<tr>${ths}<th class="num">操作</th></tr>`;
+    }
+
+    function _renderDetailModalRows(rows, meta) {
+        const tbody = document.getElementById('detailModalTbody');
+        const colCount = meta.columns.length + 1;
+        if (!rows || rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="${colCount}" class="detail-modal-empty">暂无数据</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.map(row => {
+            const cells = meta.columns.map(c => {
+                const raw = row[c.key];
+                if (c.money) {
+                    return `<td class="num">${formatCurrency(raw || 0)}</td>`;
+                }
+                const val = (raw === null || raw === undefined || raw === '') ? '-' : String(raw);
+                return `<td class="${c.primary ? 'project-name' : ''}">${_escapeHtml(val)}</td>`;
+            }).join('');
+            const pid = row.project_id;
+            const label = meta.actionLabel || '查看项目 →';
+            const href = pid
+                ? (meta.actionTarget === 'reconcile'
+                    ? `/view2?highlight_project_id=${encodeURIComponent(pid)}`
+                    : `/project_canvas?project_id=${encodeURIComponent(pid)}`)
+                : '';
+            const link = pid
+                ? `<a class="detail-modal-link" href="${href}" target="_blank" rel="noopener">${label}</a>`
+                : '-';
+            return `<tr>${cells}<td class="num">${link}</td></tr>`;
+        }).join('');
+    }
+
+    function _escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function filterDetailRows(keyword) {
+        const meta = CARD_TYPE_META[_detailModalCurrentType];
+        if (!meta) return;
+        const kw = (keyword || '').trim().toLowerCase();
+        if (!kw) {
+            _renderDetailModalRows(_detailModalRows, meta);
+            return;
+        }
+        const filtered = _detailModalRows.filter(row => {
+            const name = String(row.project_name || '').toLowerCase();
+            const cp   = String(row.counterparty || '').toLowerCase();
+            return name.includes(kw) || cp.includes(kw);
+        });
+        _renderDetailModalRows(filtered, meta);
+    }
+
+    function exportDetailCSV() {
+        const meta = CARD_TYPE_META[_detailModalCurrentType];
+        if (!meta) return;
+        const kw = (document.getElementById('detailModalSearch').value || '').trim().toLowerCase();
+        const rowsToExport = kw
+            ? _detailModalRows.filter(row => {
+                  const name = String(row.project_name || '').toLowerCase();
+                  const cp   = String(row.counterparty || '').toLowerCase();
+                  return name.includes(kw) || cp.includes(kw);
+              })
+            : _detailModalRows;
+
+        if (rowsToExport.length === 0) {
+            alert('当前没有可导出的明细数据');
+            return;
+        }
+
+        const headers = meta.columns.map(c => c.label).concat('项目ID');
+        const csvRows = [headers];
+        rowsToExport.forEach(row => {
+            const line = meta.columns.map(c => {
+                const raw = row[c.key];
+                if (c.money) return (Number(raw) || 0).toFixed(2);
+                return (raw === null || raw === undefined) ? '' : String(raw);
+            });
+            line.push(row.project_id != null ? String(row.project_id) : '');
+            csvRows.push(line);
+        });
+
+        const csvContent = csvRows
+            .map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+            .join('\r\n');
+        const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${meta.title}_明细.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function _detailModalEscHandler(e) {
+        if (e.key === 'Escape') closeDetailModal();
+    }
+
+    function closeDetailModal() {
+        document.getElementById('detailModalOverlay').classList.remove('open');
+        document.getElementById('detailModalSearch').value = '';
+        document.removeEventListener('keydown', _detailModalEscHandler);
+    }
+</script>
+
+</body>
+</html>

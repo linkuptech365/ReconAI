@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>轨道式项目画布 - 测试</title>
+    <style>
+        body {
+            margin: 20px;
+            font-family: Arial, sans-serif;
+        }
+        .debug-info {
+            background: #f0f0f0;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .error {
+            background: #fee;
+            border: 1px solid #f00;
+        }
+        .success {
+            background: #efe;
+            border: 1px solid #0f0;
+        }
+    </style>
+</head>
+<body>
+    <h1>项目画布数据调试</h1>
+    
+    <div id="status" class="debug-info">正在加载数据...</div>
+    
+    <h2>项目列表</h2>
+    <div id="projects" class="debug-info"></div>
+    
+    <h2>所有卡片</h2>
+    <div id="allCards" class="debug-info"></div>
+    
+    <h2>待处理卡片</h2>
+    <div id="pendingCards" class="debug-info"></div>
+
+    <script>
+        async function testAPIs() {
+            const statusDiv = document.getElementById('status');
+            
+            try {
+                // 测试项目API
+                statusDiv.innerHTML = '正在加载项目...';
+                const projectsRes = await fetch('/api/projects');
+                const projectsData = await projectsRes.json();
+                document.getElementById('projects').innerHTML = `
+                    <strong>状态:</strong> ${projectsData.success ? '成功' : '失败'}<br>
+                    <strong>数量:</strong> ${projectsData.data?.length || 0}<br>
+                    <pre>${JSON.stringify(projectsData, null, 2)}</pre>
+                `;
+                
+                // 测试所有卡片API
+                statusDiv.innerHTML = '正在加载所有卡片...';
+                const allCardsRes = await fetch('/api/get_all_project_cards');
+                const allCardsData = await allCardsRes.json();
+                const allCounts = {
+                    bank_pay: allCardsData.data?.bank_pay?.length || 0,
+                    in_invoice: allCardsData.data?.in_invoice?.length || 0,
+                    out_invoice: allCardsData.data?.out_invoice?.length || 0,
+                    bank_receive: allCardsData.data?.bank_receive?.length || 0
+                };
+                document.getElementById('allCards').innerHTML = `
+                    <strong>状态:</strong> ${allCardsData.success ? '成功' : '失败'}<br>
+                    <strong>银行付款:</strong> ${allCounts.bank_pay}<br>
+                    <strong>进项发票:</strong> ${allCounts.in_invoice}<br>
+                    <strong>销项发票:</strong> ${allCounts.out_invoice}<br>
+                    <strong>银行收款:</strong> ${allCounts.bank_receive}<br>
+                    <pre>${JSON.stringify(allCardsData, null, 2).substring(0, 500)}...</pre>
+                `;
+                
+                // 测试待处理卡片API
+                statusDiv.innerHTML = '正在加载待处理卡片...';
+                const pendingRes = await fetch('/api/get_pending_cards');
+                const pendingData = await pendingRes.json();
+                const pendingCounts = {
+                    bank_pay: pendingData.data?.bank_pay?.length || 0,
+                    in_invoice: pendingData.data?.in_invoice?.length || 0,
+                    out_invoice: pendingData.data?.out_invoice?.length || 0,
+                    bank_receive: pendingData.data?.bank_receive?.length || 0
+                };
+                document.getElementById('pendingCards').innerHTML = `
+                    <strong>状态:</strong> ${pendingData.success ? '成功' : '失败'}<br>
+                    <strong>银行付款:</strong> ${pendingCounts.bank_pay}<br>
+                    <strong>进项发票:</strong> ${pendingCounts.in_invoice}<br>
+                    <strong>销项发票:</strong> ${pendingCounts.out_invoice}<br>
+                    <strong>银行收款:</strong> ${pendingCounts.bank_receive}<br>
+                    <pre>${JSON.stringify(pendingData, null, 2).substring(0, 500)}...</pre>
+                `;
+                
+                statusDiv.innerHTML = '✅ 所有API加载完成';
+                statusDiv.className = 'debug-info success';
+                
+            } catch (error) {
+                statusDiv.innerHTML = `❌ 错误: ${error.message}`;
+                statusDiv.className = 'debug-info error';
+                console.error('API测试失败:', error);
+            }
+        }
+        
+        // 页面加载时自动测试
+        window.onload = testAPIs;
+    </script>
+</body>
+</html>

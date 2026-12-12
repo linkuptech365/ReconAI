@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+{% include '_entity_bootstrap.html' %}
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <script src="/static/js/theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>对账记录汇总</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/project_context_modal.css') }}">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--c-0f1419);
+            color: var(--c-e2e8f0);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 13px;
+            min-height: 100vh;
+        }
+
+        /* ── 顶部导航 ── */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            height: 52px;
+            background: var(--c-0d1117);
+            border-bottom: 1px solid var(--c-r148-163-184-a0_12);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 20px; }
+        .topbar-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--c-f1f5f9);
+            letter-spacing: .01em;
+        }
+        .topbar-subtitle {
+            font-size: 12px;
+            color: var(--c-64748b);
+        }
+        .topbar-actions { display: flex; align-items: center; gap: 10px; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 14px; border-radius: 6px; border: none;
+            font-size: 12px; font-weight: 500; cursor: pointer;
+            transition: all .15s;
+        }
+        .btn-primary {
+            background: var(--c-5e6ad2); color: white;
+        }
+        .btn-primary:hover { background: var(--c-4f5ab8); }
+        .btn-ghost {
+            background: var(--c-r255-255-255-a0_06); color: var(--c-94a3b8);
+            border: 1px solid var(--c-r148-163-184-a0_15);
+        }
+        .btn-ghost:hover { background: var(--c-r255-255-255-a0_1); color: var(--c-e2e8f0); }
+
+        /* ── 状态提示 ── */
+        .status-bar {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 24px;
+            background: var(--c-r94-106-210-a0_08);
+            border-bottom: 1px solid var(--c-r94-106-210-a0_2);
+            font-size: 12px; color: var(--c-94a3b8);
+        }
+        .status-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--c-22c55e); flex-shrink: 0;
+        }
+        .status-dot.loading { background: var(--c-f59e0b); animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+        /* 跨标签页静默同步后，卡槽金额汇总单元格的淡绿色高亮（约 1.5 秒自动恢复） */
+        @keyframes slotSyncFlash { from { background-color: rgba(34, 197, 94, 0.38); } }
+        .slot-sync-flash { animation: slotSyncFlash 1.5s ease-out; }
+
+        /* ── 主表格容器 ── */
+        .table-container {
+            overflow-x: auto;
+            overflow-y: auto;
+            max-height: calc(100vh - 110px);
+            padding: 0;
+        }
+
+        table {
+            border-collapse: collapse;
+            min-width: max-content;
+            width: 100%;
+        }
+
+        /* ── 表头分组 ── */
+        thead tr.group-row th {
+            background: var(--c-0d1117);
+            color: var(--c-64748b);
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            padding: 6px 12px 4px;
+            border-bottom: none;
+            border-right: 1px solid var(--c-r148-163-184-a0_08);
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        thead tr.group-row th:first-child {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+        }
+
+        thead tr.col-row th {
+            background: var(--c-111827);
+            color: var(--c-94a3b8);
+            font-size: 11px;
+            font-weight: 500;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--c-r148-163-184-a0_12);
+            border-right: 1px solid var(--c-r148-163-184-a0_06);
+            white-space: nowrap;
+            position: sticky;
+            top: 28px;
+            z-index: 10;
+            text-align: right;
+            cursor: default;
+            user-select: none;
+        }
+        thead tr.col-row th.col-text { text-align: left; }
+        thead tr.col-row th:first-child {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+            text-align: left;
+        }
+
+        /* ── 数据行 ── */
+        tbody tr {
+            border-bottom: 1px solid var(--c-r148-163-184-a0_07);
+            transition: background .1s;
+        }
+        tbody tr:hover { background: var(--c-r255-255-255-a0_025); }
+        tbody tr:hover .col-sticky { background: var(--c-161d28); }
+
+        tbody td {
+            padding: 9px 12px;
+            border-right: 1px solid var(--c-r148-163-184-a0_06);
+            color: var(--c-cbd5e1);
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+        tbody td.col-number { text-align: right; font-variant-numeric: tabular-nums; }
+        tbody td.col-rate   { text-align: right; color: var(--c-64748b); }
+        tbody td.col-name   { color: var(--c-e2e8f0); }
+        td.col-multiline {
+            vertical-align: top;
+            padding-top: 6px;
+            padding-bottom: 6px;
+        }
+        span.company-line {
+            display: block;
+            line-height: 1.5;
+            padding: 1px 0;
+            border-bottom: 1px solid var(--c-r148-163-184-a0_08);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 160px;
+        }
+        span.company-line:last-child {
+            border-bottom: none;
+        }
+
+        tbody td.col-project {
+            font-weight: 600;
+            color: var(--c-f1f5f9);
+            position: sticky; left: 0;
+            background: var(--c-0f1419);
+            z-index: 5;
+        }
+        .col-sticky { background: var(--c-0f1419); }
+
+        /* 分组边框 */
+        .group-start { border-left: 2px solid var(--c-r94-106-210-a0_35) !important; }
+
+        /* ── 金额颜色 ── */
+        .val-positive { color: var(--c-34d399); }
+        .val-negative { color: var(--c-f87171); }
+        .val-neutral  { color: var(--c-94a3b8); }
+
+        /* ── 整行可点击（打开项目属性配置弹窗） ── */
+  tbody tr.row-clickable {
+  cursor: pointer;
+  }
+
+  /* 卡槽金额汇总 6 列：独立跳转到财务对账平台的可点击区域，
+     用背景色轻微区分于「点行开配置弹窗」的其余单元格，避免用户误触。 */
+  tbody td.slot-jump-cell {
+  cursor: pointer;
+  transition: background .12s;
+  }
+  tbody td.slot-jump-cell:hover {
+  background: var(--c-r94-106-210-a0_14);
+  }
+
+  /* 卡槽对账弹窗：点击卡槽金额汇总列时就地弹出，而不跳出当前页面。
+     内部用 iframe 嵌入 /project_canvas?embed=1，复用对账画布已有的单项目
+     卡槽渲染与拖拽对账逻辑，避免另起一套 UI 造成两边维护、行为漂移。 */
+  .srm-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: var(--c-r5-8-12-a0_72);
+  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  }
+  .srm-overlay.srm-fullscreen {
+  padding: 0;
+  }
+  .srm-overlay.srm-visible {
+  display: flex;
+  }
+  .srm-modal {
+  width: 96vw;
+  max-width: 1600px;
+  height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-0f1419);
+  border: 1px solid var(--c-r148-163-184-a0_14);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px var(--c-r0-0-0-a0_5);
+  overflow: hidden;
+  }
+  .srm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--c-r148-163-184-a0_12);
+  flex-shrink: 0;
+  }
+  .srm-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-e2e8f0);
+  }
+  .srm-subtitle {
+  font-size: 12px;
+  color: var(--c-64748b);
+  margin-top: 2px;
+  }
+  .srm-close {
+  background: transparent;
+  border: none;
+  color: var(--c-94a3b8);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  }
+  .srm-overlay.srm-fullscreen .srm-modal {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+  }
+  .srm-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  }
+  .srm-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  }
+  .srm-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  }
+  .srm-close:hover {
+  background: var(--c-r148-163-184-a0_12);
+  color: var(--c-e2e8f0);
+  }
+  .srm-body {
+  flex: 1;
+  min-height: 0;
+  }
+  .srm-body iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  }
+  
+        /* ── 空状态 ── */
+        .empty-state {
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            height: 300px; color: var(--c-475569);
+            gap: 12px;
+        }
+        .empty-state svg { opacity: .3; }
+
+        /* ── 搜索栏 ── */
+        .search-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 24px;
+            background: var(--c-0d1117);
+            border-bottom: 1px solid var(--c-r148-163-184-a0_1);
+            flex-wrap: wrap;
+        }
+        .search-label {
+            font-size: 11px;
+            color: var(--c-64748b);
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        .search-input {
+            height: 30px;
+            background: var(--c-r255-255-255-a0_05);
+            border: 1px solid var(--c-r148-163-184-a0_15);
+            border-radius: 6px;
+            color: var(--c-e2e8f0);
+            font-size: 12px;
+            padding: 0 10px;
+            outline: none;
+            transition: border-color .15s, background .15s;
+            min-width: 120px;
+        }
+        .search-input::placeholder { color: var(--c-475569); }
+        .search-input:focus {
+            border-color: var(--c-r94-106-210-a0_6);
+            background: var(--c-r94-106-210-a0_08);
+        }
+        .search-input.narrow { min-width: 72px; width: 72px; }
+        select.search-input {
+            /* 原生 select 在暗色背景下需要显式覆盖背景与箭头颜色 */
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            padding-right: 26px;
+            cursor: pointer;
+        }
+        select.search-input option {
+            background: var(--c-1e2736);
+            color: var(--c-e2e8f0);
+        }
+        .search-divider {
+            width: 1px; height: 18px;
+            background: var(--c-r148-163-184-a0_12);
+            flex-shrink: 0;
+        }
+        .btn-clear-search {
+            height: 30px;
+            padding: 0 10px;
+            background: transparent;
+            border: 1px solid var(--c-r148-163-184-a0_15);
+            border-radius: 6px;
+            color: var(--c-64748b);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all .15s;
+            white-space: nowrap;
+        }
+        .btn-clear-search:hover { color: var(--c-e2e8f0); border-color: var(--c-r148-163-184-a0_3); }
+        .match-count {
+            font-size: 11px;
+            color: var(--c-5e6ad2);
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+
+        /* ── 分页控件 ── */
+        .pagination-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 14px;
+            border: 1px solid var(--c-r148-163-184-a0_12);
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            background: var(--c-141b28);
+            font-size: 12px;
+            color: var(--c-94a3b8);
+        }
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pagination-current {
+            min-width: 64px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--c-cbd5e1);
+            font-variant-numeric: tabular-nums;
+        }
+        .btn-page {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 26px;
+            height: 26px;
+            padding: 0 6px;
+            border: 1px solid var(--c-r148-163-184-a0_18);
+            border-radius: 6px;
+            background: var(--c-1a2232);
+            color: var(--c-cbd5e1);
+            font-size: 13px;
+            cursor: pointer;
+            transition: background .15s, color .15s;
+        }
+        .btn-page:hover:not(:disabled) { background: var(--c-r94-106-210-a0_18); color: var(--c-fff); }
+        .btn-page:disabled {
+            opacity: .35;
+            cursor: not-allowed;
+        }
+
+        /* ── 业务类型多选下拉 ── */
+        .multi-select-wrap { position: relative; }
+        .multi-select-trigger {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            min-width: 128px;
+            max-width: 220px;
+        }
+        .multi-select-trigger span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            text-align: left;
+        }
+        .multi-select-trigger.has-selection {
+            border-color: var(--c-r94-106-210-a0_5);
+            color: var(--c-a5b4fc);
+        }
+        .multi-select-panel {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            min-width: 180px;
+            max-height: 280px;
+            overflow-y: auto;
+            background: var(--c-1a2232);
+            border: 1px solid var(--c-r148-163-184-a0_18);
+            border-radius: 8px;
+            box-shadow: 0 12px 28px var(--c-r0-0-0-a0_45);
+            padding: 6px;
+            z-index: 60;
+        }
+        .multi-select-panel.open { display: block; }
+        .multi-select-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: var(--c-cbd5e1);
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+        .multi-select-option:hover { background: var(--c-r255-255-255-a0_06); }
+        .multi-select-option input[type="checkbox"] {
+            width: 13px;
+            height: 13px;
+            accent-color: var(--c-5e6ad2);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .multi-select-option-all { font-weight: 500; color: var(--c-e2e8f0); }
+        .multi-select-divider {
+            height: 1px;
+            background: var(--c-r148-163-184-a0_12);
+            margin: 4px 2px;
+        }
+
+        /* ── 汇总行 ── */
+        tfoot .footer-row td {
+            position: sticky;
+            bottom: 0;
+            background: var(--c-0d1117);
+            border-top: 2px solid var(--c-r94-106-210-a0_4);
+            font-weight: 600;
+            font-size: 12px;
+            padding: 8px 12px;
+            white-space: nowrap;
+            z-index: 2;
+        }
+        tfoot .footer-label {
+            color: var(--c-94a3b8);
+            font-size: 11px;
+            left: 0;
+            z-index: 3;
+        }
+        tfoot .footer-row .val-positive { color: var(--c-10b981); }
+        tfoot .footer-row .val-negative { color: var(--c-ef4444); }
+        tfoot .footer-row .val-neutral  { color: var(--c-475569); }
+
+        /* ── 导航链接 ── */
+        .nav-link {
+            color: var(--c-64748b); font-size: 12px;
+            text-decoration: none;
+            padding: 4px 8px; border-radius: 5px;
+            transition: color .15s, background .15s;
+        }
+        .nav-link:hover { color: var(--c-e2e8f0); background: var(--c-r255-255-255-a0_06); }
+        .nav-link.active { color: var(--c-5e6ad2); }
+
+        .badge-warning {
+            display: inline-block;
+            background: var(--c-r251-146-60-a0_18);
+            color: var(--c-fb923c);
+            border: 1px solid var(--c-r251-146-60-a0_35);
+            border-radius: 5px;
+            padding: 1px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .03em;
+            white-space: nowrap;
+        }
+        tr.row-pending td {
+            background: var(--c-r251-146-60-a0_04) !important;
+        }
+
+        /* 月度锁定按钮 */
+        .btn-lock {
+            height: 30px;
+            padding: 0 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            border: 1px solid var(--c-r148-163-184-a0_2);
+            transition: all .15s;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .btn-lock.unlocked {
+            background: transparent;
+            color: var(--c-64748b);
+        }
+        .btn-lock.unlocked:hover {
+            background: var(--c-r239-68-68-a0_08);
+            color: var(--c-ef4444);
+            border-color: var(--c-r239-68-68-a0_3);
+        }
+        .btn-lock.locked {
+            background: var(--c-r239-68-68-a0_1);
+            color: var(--c-ef4444);
+            border-color: var(--c-r239-68-68-a0_3);
+        }
+        .btn-lock.locked:hover {
+            background: var(--c-r239-68-68-a0_2);
+        }
+        .btn-lock.disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
+
+        /* 锁定状态下的单元格 */
+        td.cell-locked {
+            background: var(--c-r148-163-184-a0_06) !important;
+            cursor: not-allowed !important;
+            pointer-events: none !important;
+            color: var(--c-475569) !important;
+            text-decoration: none !important;
+        }
+        tr.row-locked td {
+            opacity: .75;
+        }
+
+        /* 导出报表按钮 */
+        .btn-report {
+            height: 30px;
+            padding: 0 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            background: transparent;
+            color: var(--c-64748b);
+            border: 1px solid var(--c-r148-163-184-a0_2);
+            transition: all .15s;
+        }
+        .btn-report:hover {
+            background: var(--c-r94-106-210-a0_08);
+            color: var(--c-818cf8);
+            border-color: var(--c-r94-106-210-a0_3);
+        }
+
+        /* 发票税率快速切换单元格 */
+        .invoice-vat-rate-cell {
+            text-align: center;
+            white-space: nowrap;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--c-60a5fa);
+        }
+
+        /* ================================================================
+           浅色模式专属重构：Apple macOS Numbers 风格 + 现代 B2B 财务桌面端
+           仅在 [data-theme="light"] 下生效，不影响深色模式，也不改动其他
+           页面（theme-colors.css 中的共享变量未被改动，这里全部用本页面
+           局部选择器覆盖，作用域严格限定在 view2.html 这一个文档内）。
+           ================================================================ */
+
+        /* ── 页面大背景 + 悬浮白色面板容器 ── */
+        [data-theme="light"] body {
+            background: #f5f5f7;
+            padding: 14px 18px 0;
+        }
+        [data-theme="light"] .topbar {
+            background: #ffffff;
+            border: 1px solid #e3e6ec;
+            border-bottom: 1px solid #eef0f4;
+            border-radius: 14px 14px 0 0;
+        }
+        [data-theme="light"] .topbar-title { color: #0f172a; }
+        [data-theme="light"] .topbar-subtitle { color: #8a94a3; }
+        [data-theme="light"] .status-bar,
+        [data-theme="light"] .search-bar {
+            background: #ffffff;
+            border-left: 1px solid #e3e6ec;
+            border-right: 1px solid #e3e6ec;
+            border-bottom: 1px solid #eef0f4;
+        }
+        [data-theme="light"] .search-label { color: #8a94a3; }
+        [data-theme="light"] .search-input {
+            background: #f7f8fa;
+            border: 1px solid #e0e3e9;
+            color: #0f172a;
+        }
+        [data-theme="light"] .search-input::placeholder { color: #9aa3b0; }
+        [data-theme="light"] .search-input:focus {
+            border-color: #93b4f5;
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        [data-theme="light"] select.search-input option { background: #ffffff; color: #0f172a; }
+        [data-theme="light"] .search-divider { background: #e3e6ec; }
+        [data-theme="light"] .btn-clear-search {
+            background: #ffffff;
+            border: 1px solid #e0e3e9;
+            color: #64748b;
+        }
+        [data-theme="light"] .btn-clear-search:hover { color: #0f172a; border-color: #c7cdd6; }
+        [data-theme="light"] .match-count { color: #2c389f; }
+        [data-theme="light"] .table-container {
+            background: #ffffff;
+            border: 1px solid #e3e6ec;
+            border-top: none;
+        }
+        [data-theme="light"] .pagination-bar {
+            background: #ffffff;
+            border: 1px solid #e3e6ec;
+            border-top: 1px solid #eef0f4;
+            color: #64748b;
+        }
+        [data-theme="light"] .pagination-current { color: #334155; }
+        [data-theme="light"] .btn-page {
+            background: #f7f8fa;
+            border: 1px solid #e0e3e9;
+            color: #475569;
+        }
+        [data-theme="light"] .btn-page:hover:not(:disabled) { background: #eff6ff; color: #1d4ed8; }
+
+        /* ── 系统按钮：次要（白底细边框）与主要（实心蓝） ── */
+        [data-theme="light"] .btn-ghost {
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #d9dee6;
+            box-shadow: 0 1px 1px rgba(15, 23, 42, 0.03);
+        }
+        [data-theme="light"] .btn-ghost:hover { background: #f3f5f8; color: #0f172a; }
+        [data-theme="light"] .btn-primary { background: #2563eb; color: #ffffff; }
+        [data-theme="light"] .btn-primary:hover { background: #1d4ed8; }
+        [data-theme="light"] .btn-report {
+            color: #475569;
+            border: 1px solid #d9dee6;
+        }
+        [data-theme="light"] .btn-report:hover {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
+        }
+        [data-theme="light"] .nav-link { color: #8a94a3; }
+        [data-theme="light"] .nav-link:hover { color: #0f172a; background: #f3f5f8; }
+        [data-theme="light"] .nav-link.active { color: #2c389f; }
+
+        /* ── 复合表头：三大区域淡色分区底色，强化多级分组的视觉引导 ── */
+        [data-theme="light"] thead tr.group-row th {
+            background: #fafbfc;
+            color: #8a94a3;
+            border-right: 1px solid #edf0f4;
+        }
+        [data-theme="light"] thead tr.group-row th:first-child { background: #ffffff; }
+        [data-theme="light"] thead tr.col-row th {
+            background: #ffffff;
+            color: #64748b;
+            border-bottom: 1px solid #e3e6ec;
+            border-right: 1px solid #edf0f4;
+        }
+        [data-theme="light"] thead tr.col-row th:first-child { background: #ffffff; }
+        /* 卡槽金额汇总（分组表头第 3 格，对应二级表头前 6 列） */
+        [data-theme="light"] thead tr.group-row th:nth-child(3) { background: #f1f5f9; color: #475569; }
+        [data-theme="light"] thead tr.col-row th:nth-child(-n+6) { background: #f8fafc; }
+        /* 合同金额（分组表头第 4 格，对应二级表头第 7-8 列） */
+        [data-theme="light"] thead tr.group-row th:nth-child(4) { background: #eff6ff; color: #1d4ed8; }
+        [data-theme="light"] thead tr.col-row th:nth-child(n+7):nth-child(-n+8) { background: #f5f9ff; }
+        /* 利润 & 税（分组表头第 5 格，对应二级表头第 9-12 列） */
+        [data-theme="light"] thead tr.group-row th:nth-child(5) { background: #ecfdf5; color: #047857; }
+        [data-theme="light"] thead tr.col-row th:nth-child(n+9):nth-child(-n+12) { background: #f0fdf6; }
+
+        /* ── 分组边框改为更克制的浅蓝 ── */
+        [data-theme="light"] .group-start { border-left: 2px solid #bcd0f0 !important; }
+
+        /* ── 数据行：极轻斑马纹 + 柔和悬浮蓝 ── */
+        [data-theme="light"] tbody tr { border-bottom: 1px solid #eef0f4; }
+        [data-theme="light"] tbody tr:nth-child(even) { background: #fafbfd; }
+        [data-theme="light"] tbody tr:hover { background: #eff6ff; }
+        [data-theme="light"] tbody tr:hover .col-sticky { background: #eff6ff; }
+        [data-theme="light"] tbody td { color: #334155; border-right: 1px solid #f1f3f6; }
+        [data-theme="light"] tbody td.col-rate { color: #8a94a3; }
+        [data-theme="light"] tbody td.col-name { color: #0f172a; }
+        [data-theme="light"] span.company-line { border-bottom: 1px solid #edf0f4; }
+
+        /* ── 项目名称（首列）：加粗、定宽截断，悬浮原生 title 提示完整名称 ── */
+        [data-theme="light"] tbody td.col-project {
+            color: #1e293b;
+            font-size: 12px;
+            font-weight: 500;
+            background: #ffffff;
+            max-width: 420px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: help;
+        }
+        [data-theme="light"] .col-sticky { background: #ffffff; }
+
+        /* ── 分类分组表头行：同分类项目上方的浅灰横贯间隔行 ── */
+        tbody tr.group-header-row,
+        tbody tr.group-header-row:hover {
+            background: rgba(148, 163, 184, 0.12);
+            cursor: default;
+        }
+        tbody tr.group-header-row td {
+            padding: 0;
+            border-right: none;
+            border-top: 1px solid rgba(148, 163, 184, 0.2);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .group-header-inner {
+            position: sticky;
+            left: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: max-content;
+            padding: 6px 16px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c-cbd5e1);
+        }
+        .group-header-inner svg { flex-shrink: 0; opacity: 0.7; }
+        .group-header-count { font-weight: 500; opacity: 0.75; font-variant-numeric: tabular-nums; }
+        .group-header-cont { font-weight: 400; opacity: 0.6; }
+
+        [data-theme="light"] tbody tr.group-header-row,
+        [data-theme="light"] tbody tr.group-header-row:hover {
+            background: rgba(241, 245, 249, 0.7);
+        }
+        [data-theme="light"] tbody tr.group-header-row td {
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        [data-theme="light"] .group-header-inner { color: #334155; }
+
+        /* ── 金额与数值：等宽数字，收益深绿 / 支出赤红 / 空值淡灰 ── */
+        [data-theme="light"] tbody td.col-number {
+            font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        [data-theme="light"] .val-positive { color: #0f7a4f; font-weight: 500; }
+        [data-theme="light"] .val-negative { color: #b3423f; font-weight: 500; }
+        [data-theme="light"] .val-neutral { color: #c7ccd4; font-weight: 400; }
+
+        /* ── 发票税率小胶囊 ── */
+        [data-theme="light"] .rate-pill {
+            display: inline-block;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #dbeafe;
+            border-radius: 6px;
+            padding: 1px 7px;
+            font-size: 11px;
+            font-weight: 600;
+            font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        }
+
+        /* ── 底部汇总行（tfoot）── */
+        [data-theme="light"] tfoot .footer-row td {
+            background: #fafbfd;
+            border-top: 2px solid #93b4f5;
+            color: #0f172a;
+        }
+        [data-theme="light"] tfoot .footer-label { color: #64748b; }
+        [data-theme="light"] tfoot .footer-row .val-positive { color: #0f7a4f; }
+        [data-theme="light"] tfoot .footer-row .val-negative { color: #b3423f; }
+        [data-theme="light"] tfoot .footer-row .val-neutral { color: #9aa3b0; }
+
+        /* ── 下拉面板 / 空状态 ── */
+        [data-theme="light"] .multi-select-panel {
+            background: #ffffff;
+            border: 1px solid #e3e6ec;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+        }
+        [data-theme="light"] .multi-select-option { color: #334155; }
+        [data-theme="light"] .multi-select-option:hover { background: #f3f5f8; }
+        [data-theme="light"] .multi-select-option-all { color: #0f172a; }
+        [data-theme="light"] .multi-select-divider { background: #edf0f4; }
+        [data-theme="light"] .empty-state { color: #8a94a3; }
+
+        /* ── 横向滚动条瘦身（Apple 风格细滚动条） ── */
+        [data-theme="light"] .table-container::-webkit-scrollbar { height: 8px; width: 8px; }
+        [data-theme="light"] .table-container::-webkit-scrollbar-track { background: transparent; }
+        [data-theme="light"] .table-container::-webkit-scrollbar-thumb {
+            background: #d7dbe2;
+            border-radius: 8px;
+        }
+        [data-theme="light"] .table-container::-webkit-scrollbar-thumb:hover { background: #c1c7d0; }
+    </style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<header class="topbar">
+    <div class="topbar-left">
+        <span class="topbar-title">对账记录汇总</span>
+        <span class="topbar-subtitle" id="rowCount"></span>
+        <a href="/project_canvas" class="nav-link">财务对账</a>
+        <a href="/view"  class="nav-link">数据查看</a>
+        <a href="/view2" class="nav-link active">汇总表</a>
+    </div>
+    <div class="topbar-actions">
+        <button class="btn-report" id="btnExportReport" onclick="exportFinancialReport()" title="生成正式财务核算留档报表（打印/PDF）">导出财务报表</button>
+        <button class="btn btn-ghost" onclick="openLegacyImport()" title="从 v3.0 Excel 成本表迁移历史项目（仅管理员/财务）">导入历史成本表</button>
+  <button class="btn btn-ghost" onclick="exportCSV()">导出 CSV</button>
+        <button class="btn btn-primary" onclick="loadData()">刷新数据</button>
+    </div>
+</header>
+
+<!-- 状态栏 -->
+<div class="status-bar">
+    <span class="status-dot loading" id="statusDot"></span>
+    <span id="statusText">正在加载数据...</span>
+</div>
+
+<!-- 搜索栏 -->
+<div class="search-bar">
+    <span class="search-label">搜索</span>
+    <input class="search-input" id="s-name"       placeholder="项目名称"   oninput="debouncedFilterData()" />
+    <div class="search-divider"></div>
+    <input class="search-input narrow" id="s-year"  placeholder="年"  type="number" min="2000" max="2099" oninput="debouncedYearFilter()" />
+    <select class="search-input narrow" id="s-month" onchange="filterData(); refreshLockStatus();" style="min-width:76px;">
+        <option value="">月份</option>
+        <option value="待定">待定</option>
+        <option value="1">1 月</option>
+        <option value="2">2 月</option>
+        <option value="3">3 月</option>
+        <option value="4">4 月</option>
+        <option value="5">5 月</option>
+        <option value="6">6 月</option>
+        <option value="7">7 月</option>
+        <option value="8">8 月</option>
+        <option value="9">9 月</option>
+        <option value="10">10 月</option>
+        <option value="11">11 月</option>
+        <option value="12">12 月</option>
+    </select>
+    <div class="search-divider"></div>
+    <input class="search-input" id="s-sales-rep"  placeholder="销售代表名称" oninput="debouncedFilterData()" />
+    <input class="search-input" id="s-key-person" placeholder="关键人名称"   oninput="debouncedFilterData()" />
+    <div class="search-divider"></div>
+    <select class="search-input narrow" id="filter-company" onchange="filterData()" style="min-width:88px;">
+        <option value="all">全部公司</option>
+        {% for e in entities|default([]) %}
+        <option value="{{ e.code }}">{{ e.short_name }}</option>
+        {% endfor %}
+    </select>
+    <div class="multi-select-wrap" id="categoryMultiSelect">
+        <button type="button" class="search-input multi-select-trigger" id="categoryTrigger" onclick="toggleCategoryDropdown(event)">
+            <span id="categoryTriggerText">全部业务类型</span>
+            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" style="flex-shrink:0;"><path d="M1 1l4 4 4-4" stroke="#64748b" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+        </button>
+        <div class="multi-select-panel" id="categoryPanel">
+            <label class="multi-select-option multi-select-option-all">
+                <input type="checkbox" id="categoryAllCheckbox" onchange="onCategoryAllToggle(this.checked)">
+                <span>全部分类</span>
+            </label>
+            <div class="multi-select-divider"></div>
+            <div id="categoryOptionsList"><!-- JS 动态填充 --></div>
+        </div>
+    </div>
+    <button class="btn-clear-search" onclick="clearSearch()">清除</button>
+    <span class="match-count" id="matchCount"></span>
+    <div class="search-divider"></div>
+    <button class="btn-lock unlocked" id="lockBtn" onclick="toggleLock()" title="锁定/解锁当前筛选月份（防止数据篡改）">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <span id="lockBtnText">锁定当前月份</span>
+    </button>
+</div>
+
+<!-- 主表格 -->
+<div class="table-container">
+    <table id="summaryTable">
+        <thead>
+            <tr class="group-row">
+                <th rowspan="2" style="vertical-align:bottom; text-align:left; top:0; min-width:160px;">项目名称</th>
+                <th rowspan="2" style="vertical-align:bottom; text-align:center; top:0; min-width:90px; white-space:nowrap;">对账期间</th>
+                <th colspan="6">卡槽金额汇总</th>
+                <th colspan="2">合同金额</th>
+                <th colspan="4">利润 &amp; 税</th>
+                <th colspan="11">关键人</th>
+                <th colspan="9">关键人2</th>
+                <th colspan="9">关键人3</th>
+                <th colspan="6">销售代表</th>
+            </tr>
+            <tr class="col-row">
+                <!-- 卡槽 -->
+                <th class="group-start">采购付款金额</th>
+                <th>进项发票金额</th>
+                <th class="col-text">进项发票公司名称</th>
+                <th>销项发票金额</th>
+                <th class="col-text">销项发票公司名称</th>
+                <th>销售收款金额</th>
+                <!-- 合同 -->
+                <th class="group-start">采购合同金额</th>
+                <th>销售合同金额</th>
+                <!-- 利润税 -->
+                <th class="group-start">毛利润</th>
+                <th>增值税汇总</th>
+                <th title="点击单元格可快速切换 13%/6%/3%/1%" style="cursor:help;text-decoration:underline dotted;text-underline-offset:3px;">发票税率%</th>
+                <th title="纯利润 = 毛利润 - 所有关键人及销售代表去税合计" style="cursor:help;text-decoration:underline dotted;text-underline-offset:3px;">纯利润</th>
+                <!-- 关键人 -->
+                <th class="group-start col-text">关键人名称</th>
+                <th>过单留点%</th>
+                <th>过单金额</th>
+                <th>关键人比例%</th>
+                <th>关键人金额</th>
+                <th title="未税金额 = (毛利润 - 过单金额) × 关键人比例% + 关键人金额" style="cursor:help;text-decoration:underline dotted;text-underline-offset:3px;">未税金额</th>
+                <th>增值税率%</th>
+                <th>所得税率%</th>
+                <th>增值税</th>
+                <th>所得税</th>
+                <th>去税合计</th>
+                <!-- 关键人2 -->
+                <th class="group-start col-text">关键人2名称</th>
+                <th>比例%</th>
+                <th>金额</th>
+                <th title="未税金额 = (毛利润 - 过单金额) × 比例% + 金额" style="cursor:help;text-decoration:underline dotted;text-underline-offset:3px;">未税金额</th>
+                <th>增值税率%</th>
+                <th>所得税率%</th>
+                <th>增值税</th>
+                <th>所得税</th>
+                <th>去税合计</th>
+                <!-- 关键人3 -->
+                <th class="group-start col-text">关键人3名称</th>
+                <th>比例%</th>
+                <th>金额</th>
+                <th title="未税金额 = (毛利润 - 过单金额) × 比例% + 金额" style="cursor:help;text-decoration:underline dotted;text-underline-offset:3px;">未税金额</th>
+                <th>增值税率%</th>
+                <th>所得税率%</th>
+                <th>增值税</th>
+                <th>所得税</th>
+                <th>去税合计</th>
+                <!-- 销售代表 -->
+                <th class="group-start col-text">销售代表名称</th>
+                <th>奖金比例%</th>
+                <th>增值税率%</th>
+                <th title="未去税合计 = (毛利润 - 过单金额 - 关键人未税金额 - 关键人2未税金额 - 关键人3未税金额) × 奖金比例%" style="cursor:help;text-decoration:underline dotted;text-underline-offset:3px;">未去税金额</th>
+                <th>增值税</th>
+                <th>奖金</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            <tr><td id="loadingCell" colspan="99"><div class="empty-state">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+                </svg>
+                <span>正在加载...</span>
+            </div></td></tr>
+        </tbody>
+        <tfoot id="tableFoot"></tfoot>
+    </table>
+</div>
+
+<!-- 分页控件：性能优化——大数据量下仅渲染当前页的 DOM 行节点，
+     避免一次性生成数百行 × 40+ 列的表格造成的输入卡顿与首屏渲染开销 -->
+<div class="pagination-bar" id="paginationBar">
+    <div class="pagination-info" id="paginationInfo"></div>
+    <div class="pagination-controls">
+        <select class="search-input narrow" id="pageSizeSelect" onchange="onPageSizeChange()" title="每页显示条数">
+            <option value="20">20 条/页</option>
+            <option value="50" selected>50 条/页</option>
+            <option value="100">100 条/页</option>
+            <option value="200">200 条/页</option>
+        </select>
+        <button class="btn-page" id="pageFirstBtn" onclick="goToPage(1)" title="第一页">«</button>
+        <button class="btn-page" id="pagePrevBtn" onclick="goToPage(currentPage - 1)" title="上一页">‹</button>
+        <span class="pagination-current" id="pageIndicator">1 / 1</span>
+        <button class="btn-page" id="pageNextBtn" onclick="goToPage(currentPage + 1)" title="下一页">›</button>
+        <button class="btn-page" id="pageLastBtn" onclick="goToPage(totalPages)" title="最后一页">»</button>
+    </div>
+</div>
+
+
+<script>
+    let tableData    = [];
+    let filteredData = [];
+    let saveTimer    = null;
+
+    // ── 性能优化：分页状态 ──────────────────────────────────────────
+    // 大数据量下仅渲染当前页的 DOM 行节点，而不是一次性展开数百行 × 40+ 列。
+    // 合计行（renderFooter）始终基于全量 filteredData 计算，与分页展示无关，
+    // 保证"所见即所得"的汇总数字不受当前页影响。
+    let currentPage = 1;
+    let pageSize    = 50;
+    let totalPages  = 1;
+
+    /**
+     * debounce: 通用防抖工具。
+     * 用于搜索输入框——避免每次键入字符都触发一次全量过滤 + 表格重渲染，
+     * 只在用户停止输入 delay 毫秒后才真正执行，输入体验更丝滑。
+     * 按钮/下拉框等离散交互（清除、切换公司、切换分类勾选）不使用防抖，
+     * 保持点击后立即响应。
+     */
+    function debounce(fn, delay) {
+        let timer = null;
+        return function debounced(...args) {
+            clearTimeout(timer);
+            timer = setTimeout(() => fn.apply(this, args), delay);
+        };
+    }
+
+    // 文本/数字搜索框专用防抖包装：函数声明会被整体提升（hoisting），
+    // 因此这里引用的 filterData / refreshLockStatus 即使定义在后面也能正常工作
+    const debouncedFilterData = debounce(() => filterData(), 280);
+    // 年份输入框同时影响锁定状态显示；防抖时一并刷新，避免打字期间连续发起网络请求
+    const debouncedYearFilter = debounce(() => { filterData(); refreshLockStatus(); }, 280);
+
+    // ── 列定义 ──────────────────────────────────────────────────
+    const COLS = [
+        // key, label, type(number/text/rate/editable-text/editable-number/editable-rate), groupStart
+        // 卡槽金额汇总 6 列：点击不再打开「项目属性配置大弹窗」，而是跳转至
+        // 对账平台（/project_canvas）定位到该项目并展开卡槽，方便财务直接
+        // 拖拽对账（见 renderTable 中对 slotGroup 列的单元格点击处理）。
+        { key: '采购付款金额',       type: 'number',  groupStart: true, slotGroup: true },
+        { key: '进项发票金额',       type: 'number',                   slotGroup: true },
+        { key: '进项发票公司名称',   type: 'text',                     slotGroup: true },
+        { key: '销项发票金额',       type: 'number',                   slotGroup: true },
+        { key: '销项发票公司名称',   type: 'text',                     slotGroup: true },
+        { key: '销售收款金额',       type: 'number',                   slotGroup: true },
+        // 采购/销售合同金额：录入入口已收敛至「对账平台·项目属性卡片」手工编辑，
+        // 此汇总表只读展示 project_context 中保存的实时值，不再支持在表内直接编辑
+        { key: '采购合同金额',   type: 'number', groupStart: true  },
+        { key: '销售合同金额',   type: 'number'                   },
+        // 毛利润 = 销售合同金额 - 采购合同金额（自动计算，只读）
+        { key: '毛利润',         type: 'number',         groupStart: true  },
+        // 增值税汇总 = 销项发票税额 - 进项发票税额（后端自动计算，只读）
+        { key: '增值税汇总',     type: 'number'                            },
+        // 发票税率：可点击切换，存储整数（如 13、6），显示为 13%
+        { key: '发票税率%',      type: 'invoice-vat-rate'                  },
+        // 纯利润 = 毛利润 - 所有关键人去税合计 - 销售代表奖金（前端实时计算，只读）
+        { key: '纯利润',         type: 'number'                            },
+        { key: '关键人名称',     type: 'editable-text',  groupStart: true  },
+        { key: '过单留点比例%',  type: 'editable-rate'                     },
+        { key: '过单金额',       type: 'number'                            },
+        { key: '关键人比例%',    type: 'editable-rate'                     },
+        { key: '关键人金额',     type: 'editable-number'                   },
+        // 未税金额 = 比例% × 毛利润 / 100 + 关键人金额（自动计算，只读）
+        { key: '关键人未税金额', type: 'number'                            },
+        { key: '关键人增值税率', type: 'editable-rate'                     },
+        { key: '关键人所得税率', type: 'editable-rate'                     },
+        // 以下三项由公式自动计算，只读
+        { key: '关键人增值税',   type: 'number'                            },
+        { key: '关键人所得税',   type: 'number'                            },
+        { key: '关键人去税合计', type: 'number'                            },
+        // 关键人2
+        { key: '关键人2名称',          type: 'editable-text',  groupStart: true },
+        { key: '关键人2比例%',         type: 'editable-rate'                    },
+        { key: '关键人2金额',          type: 'editable-number'                  },
+        { key: '关键人2未税金额',      type: 'number'                           },
+        { key: '关键人2增值税率',      type: 'editable-rate'                    },
+        { key: '关键人2所得税率',      type: 'editable-rate'                    },
+        { key: '关键人2增值税',        type: 'number'                           },
+        { key: '关键人2所得税',        type: 'number'                           },
+        { key: '关键人2去税合计',      type: 'number'                           },
+        // 关键人3
+        { key: '关键人3名称',          type: 'editable-text',  groupStart: true },
+        { key: '关键人3比例%',         type: 'editable-rate'                    },
+        { key: '关键人3金额',          type: 'editable-number'                  },
+        { key: '关键人3未税金额',      type: 'number'                           },
+        { key: '关键人3增值税率',      type: 'editable-rate'                    },
+        { key: '关键人3所得税率',      type: 'editable-rate'                    },
+        { key: '关键人3增值税',        type: 'number'                           },
+        { key: '关键人3所得税',        type: 'number'                           },
+        { key: '关键人3去税合计',      type: 'number'                           },
+        { key: '销售代表名称',      type: 'editable-text',  groupStart: true  },
+        { key: '销售代表奖金比例',  type: 'editable-rate'                    },
+        { key: '销售代表增值税率',  type: 'editable-rate'                    },
+        // 以下三项自动计算，只读
+        { key: '销售代表未去税金额', type: 'number'                          },
+        { key: '销售代表增值税',     type: 'number'                          },
+        { key: '销售代表奖金',       type: 'number'                          },
+    ];
+
+    // ── 加载数据 ──────────────────────────────────────────────────
+    // ── 月度锁定状态管理 ──────────────────────────────────────────
+    let _currentLockStatus = false;   // 当前筛选月是否已锁定
+
+    async function refreshLockStatus() {
+        const year  = document.getElementById('s-year').value.trim();
+        const month = document.getElementById('s-month').value;
+        const btn   = document.getElementById('lockBtn');
+        const txt   = document.getElementById('lockBtnText');
+        if (!btn || !txt) return;
+
+        if (!year || !month || month === '待定') {
+            // 无明确月份时禁用锁定按钮
+            btn.className = 'btn-lock disabled';
+            txt.textContent = '请先筛选月份';
+            _currentLockStatus = false;
+            return;
+        }
+
+        try {
+            const res  = await fetch(`/api/period_status?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}`);
+            const data = await res.json();
+            _currentLockStatus = data.locked === true;
+        } catch (_) {
+            _currentLockStatus = false;
+        }
+
+        if (_currentLockStatus) {
+            btn.className = 'btn-lock locked';
+            txt.textContent = `已锁定 ${year}/${month} — 点击解锁`;
+        } else {
+            btn.className = 'btn-lock unlocked';
+            txt.textContent = `锁定 ${year}/${month}`;
+        }
+    }
+
+    async function toggleLock() {
+        const year  = document.getElementById('s-year').value.trim();
+        const month = document.getElementById('s-month').value;
+        if (!year || !month || month === '待定') return;
+
+        const action = _currentLockStatus ? '解锁' : '锁定';
+        if (!confirm(`确认${action} ${year}年${month}月的数据？${_currentLockStatus ? '解锁后该月数据将可再次修改。' : '锁定后该月所有记录将无法编辑。'}`)) return;
+
+        try {
+            const res    = await fetch('/api/lock_period', {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({ year, month })
+            });
+            const result = await res.json();
+            if (result.success) {
+                await refreshLockStatus();
+                // 重新渲染表格以应用/移除锁定样式
+                filterData();
+            } else {
+                alert('操作失败：' + ((result.error && result.error.message) || result.error || '未知错误'));
+            }
+        } catch (e) {
+            alert('网络异常：' + e.message);
+        }
+    }
+
+    // ── 财务留档报表导出 ──────────────────────────────────────────
+    function exportFinancialReport() {
+        const btn = document.getElementById('btnExportReport');
+        // 防止重复点击：生成报表期间禁用按钮并显示加载态
+        if (btn && btn.disabled) return;
+
+        try {
+            // 实时读取所有筛选器当前值，确保报表与页面"所见即所得"
+            const year      = (document.getElementById('s-year')?.value        || '').trim();
+            const month     = (document.getElementById('s-month')?.value       || '').trim();
+            // 业务类型现为多选组件：selectedCategories 为空数组时表示"全部业务类型”，不传参；
+            // 否则以逗号拼接多个分类键名传给后端
+            const categories = Array.isArray(selectedCategories) ? selectedCategories : [];
+            // 归属公司：单选下拉，'all' 表示"全部公司”，不传参
+            const company   = (document.getElementById('filter-company')?.value || 'all').trim();
+            const search    = (document.getElementById('s-name')?.value        || '').trim();
+            const salesRep  = (document.getElementById('s-sales-rep')?.value    || '').trim();
+            const keyPerson = (document.getElementById('s-key-person')?.value   || '').trim();
+
+            const params = new URLSearchParams();
+            if (year)                          params.set('year',       year);
+            if (month && month !== '待定')     params.set('month',      month);
+            if (categories.length > 0)         params.set('category',   categories.join(','));
+            if (company && company !== 'all')  params.set('company',    company);
+            if (search)                        params.set('search',     search);
+            if (salesRep)                      params.set('sales_rep',  salesRep);
+            if (keyPerson)                     params.set('key_person', keyPerson);
+
+            // 询问制单人/审核人（可选）
+            const maker    = prompt('财务制单人姓名（可留空直接回车）：', '') ?? '';
+            const reviewer = prompt('审核人姓名（可留空直接回车）：', '') ?? '';
+            if (maker)    params.set('maker',    maker.trim());
+            if (reviewer) params.set('reviewer', reviewer.trim());
+
+            if (btn) {
+                btn.disabled = true;
+                btn.dataset.originalText = btn.textContent;
+                btn.textContent = '生成中…';
+            }
+
+            const url = `/api/view2/financial_report?${params.toString()}`;
+            const win = window.open(url, '_blank');
+            if (!win) {
+                alert('浏览器已拦截弹出窗口，请允许本站弹出窗口后重试。');
+            }
+        } catch (err) {
+            console.error('[v0] 导出财务报表失败:', err);
+            alert('导出财务报表失败：' + (err && err.message ? err.message : '未知错误'));
+        } finally {
+            if (btn) {
+                // 报表在新标签页打开是异步且不可感知完成时机的，短暂延迟后恢复按钮，
+                // 既能防止连续误触重复弹窗，又不会让按钮长时间卡在"生成中”
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.textContent = btn.dataset.originalText || '导出财务报表';
+                }, 800);
+            }
+        }
+    }
+
+    // ── 分类动态加载 ────────────────────────────────────────────
+    let _categoriesCache = [];   // [{key, display_name, is_builtin}]
+
+    async function loadCategories() {
+        try {
+            const res  = await fetch('/api/categories');
+            const json = await res.json();
+            if (!json.success) return;
+            _categoriesCache = json.categories || [];
+            populateCategorySelects();
+        } catch (_) { /* 静默失败，保留当前 option */ }
+    }
+
+    // 业务类型多选状态：空数组 = 未筛选（等价于"全部分类”），
+    // 非空数组按 selectedCategories.includes(row['_category']) 过滤
+    let selectedCategories = [];
+
+    function populateCategorySelects() {
+        const list = document.getElementById('categoryOptionsList');
+        if (!list) return;
+        // 重新渲染前先保留已勾选的 key，过滤掉分类列表中已不存在的旧 key
+        const validKeys = new Set(_categoriesCache.map(c => c.key));
+        selectedCategories = selectedCategories.filter(k => validKeys.has(k));
+
+        list.innerHTML = '';
+        _categoriesCache.forEach(cat => {
+            const label = document.createElement('label');
+            label.className = 'multi-select-option';
+            label.innerHTML = `
+                <input type="checkbox" value="${cat.key}" ${selectedCategories.includes(cat.key) ? 'checked' : ''}
+                       onchange="onCategoryOptionToggle('${cat.key}', this.checked)">
+                <span>${cat.display_name}</span>`;
+            list.appendChild(label);
+        });
+        updateCategoryAllCheckboxState();
+        updateCategoryTriggerText();
+    }
+
+    function toggleCategoryDropdown(evt) {
+        evt.stopPropagation();
+        const panel = document.getElementById('categoryPanel');
+        const isOpen = panel.classList.contains('open');
+        panel.classList.toggle('open', !isOpen);
+        if (!isOpen) {
+            // 打开时绑定一次性的"点击外部关闭"监听
+            document.addEventListener('click', closeCategoryDropdownOnOutsideClick);
+        }
+    }
+
+    function closeCategoryDropdownOnOutsideClick(evt) {
+        const wrap = document.getElementById('categoryMultiSelect');
+        if (wrap && !wrap.contains(evt.target)) {
+            document.getElementById('categoryPanel').classList.remove('open');
+            document.removeEventListener('click', closeCategoryDropdownOnOutsideClick);
+        }
+    }
+
+    function onCategoryOptionToggle(key, checked) {
+        if (checked) {
+            if (!selectedCategories.includes(key)) selectedCategories.push(key);
+        } else {
+            selectedCategories = selectedCategories.filter(k => k !== key);
+        }
+        updateCategoryAllCheckboxState();
+        updateCategoryTriggerText();
+        filterData();
+    }
+
+    function onCategoryAllToggle(checked) {
+        if (checked) {
+            // 勾选"全部分类" = 一键全选
+            selectedCategories = _categoriesCache.map(c => c.key);
+        } else {
+            // 取消"全部分类" = 一键清空（等价于展示全部，不做过滤）
+            selectedCategories = [];
+        }
+        // 同步所有子选项复选框的勾选状态
+        document.querySelectorAll('#categoryOptionsList input[type="checkbox"]').forEach(cb => {
+            cb.checked = selectedCategories.includes(cb.value);
+        });
+        updateCategoryTriggerText();
+        filterData();
+    }
+
+    function updateCategoryAllCheckboxState() {
+        const allBox = document.getElementById('categoryAllCheckbox');
+        if (!allBox) return;
+        allBox.checked = _categoriesCache.length > 0 && selectedCategories.length === _categoriesCache.length;
+    }
+
+    function updateCategoryTriggerText() {
+        const trigger = document.getElementById('categoryTrigger');
+        const textEl  = document.getElementById('categoryTriggerText');
+        if (!textEl || !trigger) return;
+        if (selectedCategories.length === 0) {
+            textEl.textContent = '全部业务类型';
+            trigger.classList.remove('has-selection');
+        } else if (selectedCategories.length === 1) {
+            const cat = _categoriesCache.find(c => c.key === selectedCategories[0]);
+            textEl.textContent = cat ? cat.display_name : selectedCategories[0];
+            trigger.classList.add('has-selection');
+        } else if (selectedCategories.length <= 2) {
+            const names = selectedCategories
+                .map(k => (_categoriesCache.find(c => c.key === k) || {}).display_name || k)
+                .join('、');
+            textEl.textContent = names;
+            trigger.classList.add('has-selection');
+        } else {
+            textEl.textContent = `已选 ${selectedCategories.length} 项`;
+            trigger.classList.add('has-selection');
+        }
+    }
+
+    // ── 工具函数 ────────────────────────────────────────────────────
+    // 事故复盘：这两个函数（setStatus / exportCSV）在此前一次死代码清理中被
+    // 误删——清理的目标是紧邻它们的单元格内联编辑相关代码（startEdit/
+    // commitEdit/handleKey 等），但当时用行号范围整段删除，没有逐个确认
+    // 范围内每个函数是否仍被范围外的代码调用，导致 setStatus（loadData 用它
+    // 更新左上角状态点文案）和 exportCSV（"导出 CSV" 按钮的 onclick 目标）
+    // 被连坐删除，留下调用点却没有函数定义——运行时抛 ReferenceError：
+    //   - loadData() 里 setStatus('loading', ...) 一执行就抛错，且这行在
+    //     try 之前，连 catch 都接不住，直接中断整个 async 函数；catch 分支
+    //     里兜底调用的 setStatus('ok', '加载失败：'+e.message) 同样会抛同名
+    //     错误，两次报错都不会更新页面状态文案，因此左上角"● 正在加载
+    //     数据..."永远不会消失，即使 fetch 早已成功、tableData 也已经填好。
+    //   - "导出 CSV" 按钮点击后同样会抛 ReferenceError，只是不影响首屏渲染
+    //     所以更难被发现。
+    // 教训：删除一段"看起来是死代码"的连续行范围前，必须对范围内每一个
+    // 函数名单独跑一次全局引用检索，确认调用点也在删除范围内，而不能只
+    // 检查"这段代码本身是不是同一功能模块"。
+    function setStatus(type, msg) {
+        const dot  = document.getElementById('statusDot');
+        const text = document.getElementById('statusText');
+        if (dot)  dot.className = 'status-dot' + (type === 'loading' ? ' loading' : '');
+        if (text) text.textContent = msg;
+    }
+
+    function exportCSV() {
+        if (!tableData.length) return;
+        // 纯利润已在 computeInitialDerivedFields 中写回 row['纯利润']，COLS 中也已包含该 key，无需单独处理
+        const headers = ['项目名称', '对账期间', ...COLS.map(c => c.key)];
+        const rows    = tableData.map(row => {
+            const ryear  = row['_reconciliation_year']  || '';
+            const rmonth = row['_reconciliation_month'] || '';
+            const period = (ryear && rmonth)
+                ? `${ryear}-${String(rmonth).padStart(2, '0')}`
+                : (ryear || rmonth || '');
+            return headers.map(h => {
+                if (h === '对账期间') return period;
+                const v = row[h];
+                if (typeof v === 'string' && v.includes(',')) return `"${v}"`;
+                return v ?? '';
+            }).join(',');
+        });
+        const csv  = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+        const url  = URL.createObjectURL(blob);
+        const a    = Object.assign(document.createElement('a'), { href: url, download: '对账记录汇总.csv' });
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    // ── 分类聚类排序 ────────────────────────────────────────────────
+    // 权重完全由 /api/categories 返回的分类顺序动态生成，不写死分类数量：
+    //   - 已定义分类：按其在分类列表中的 index（0, 1, 2...）
+    //   - 数据中出现、但分类列表里没有的 key：900 + 其在这些 key 中的字典序名次，
+    //     同一个新分类的所有项目权重相同，因此依然紧密相邻
+    //   - 空分类：9999，沉底
+    // 排序优先级：分类权重 → 对账期间倒序 → 项目名称拼音正序 → 项目 ID（保证稳定）
+    const CATEGORY_WEIGHT_UNKNOWN_BASE = 900;
+    const CATEGORY_WEIGHT_EMPTY        = 9999;
+    const _projectNameCollator = new Intl.Collator('zh-Hans-CN-u-co-pinyin', { numeric: true, sensitivity: 'base' });
+
+    function buildCategoryWeightMap(rows) {
+        const weights = new Map();
+        _categoriesCache.forEach((cat, idx) => weights.set(cat.key, idx));
+        const unknownKeys = [...new Set(
+            rows.map(r => r['_category']).filter(k => k && !weights.has(k))
+        )].sort();
+        unknownKeys.forEach((k, i) => weights.set(k, CATEGORY_WEIGHT_UNKNOWN_BASE + i));
+        return weights;
+    }
+
+    // 对账期间数值化：2026-10 → 202610；月份为"待定"/缺失 → 当年 00；无年份 → -1（沉底）
+    function periodSortValue(row) {
+        const y = parseInt(row['_reconciliation_year'], 10);
+        if (!y) return -1;
+        const m = parseInt(row['_reconciliation_month'], 10);
+        return y * 100 + (m >= 1 && m <= 12 ? m : 0);
+    }
+
+    function sortRowsByCategoryGroup(rows) {
+        const weights = buildCategoryWeightMap(rows);
+        return rows
+            .map(row => ({
+                row,
+                weight: row['_category'] ? weights.get(row['_category']) : CATEGORY_WEIGHT_EMPTY,
+                period: periodSortValue(row),
+                name:   String(row['项目名称'] || ''),
+                pid:    Number(row['_project_id']) || 0,
+            }))
+            .sort((a, b) =>
+                (a.weight - b.weight) ||
+                (b.period - a.period) ||
+                _projectNameCollator.compare(a.name, b.name) ||
+                (a.pid - b.pid)
+            )
+            .map(item => item.row);
+    }
+
+    // opts.keepView = true：重新拉取全量数据后保持当前筛选条件与页码（用作单行局部
+    // 刷新失败时的兜底）；默认行为（首次加载 / 点击「刷新数据」）与此前完全一致。
+    async function loadData(opts) {
+        const keepView = !!(opts && opts.keepView);
+        if (!keepView) setStatus('loading', '正在加载数据...');
+        try {
+            // 并行加载数据和分类
+            const [summaryRes, _] = await Promise.all([
+                fetch('/api/view2/summary'),
+                loadCategories()
+            ]);
+            const json = await summaryRes.json();
+            if (!json.success) throw new Error(json.error || '加载失败');
+            tableData    = json.data || [];
+            computeInitialDerivedFields(tableData);
+            tableData    = sortRowsByCategoryGroup(tableData);
+            filteredData = tableData;
+            if (keepView) {
+                filterData(true);
+            } else {
+                currentPage = 1;
+                renderTable();
+            }
+            setStatus('ok', `已加载 ${tableData.length} 个项目，点击橙色单元格可直接编辑`);
+            document.getElementById('rowCount').textContent = `共 ${tableData.length} 项`;
+            refreshLockStatus();
+            _syncLastLoadAt = Date.now();
+        } catch (e) {
+            setStatus('ok', '加载失败：' + e.message);
+        }
+    }
+
+    /**
+     * computeInitialDerivedFields：数据首次加载时，一次性计算所有行的"纯利润"。
+     * 性能优化点：原实现把这段计算放在 renderTable() 的逐行 map 里，
+     * 导致每次搜索/翻页触发的每一次渲染都要对所有行重新执行 5 次 parseFloat +
+ * 1 次 toFixed。实际上纯利润只在数据加载时才会变化（汇总表已全面只读化，字段
+ * 修改统一走「项目属性配置大弹窗」，弹窗保存后会重新拉取整表数据），因此只需
+ * 在加载时计算一次，渲染时直接读取缓存值即可。
+     */
+    function computeInitialDerivedFields(rows) {
+        rows.forEach(row => {
+            // 关键人 1/2/3 去税合计兜底：优先使用后端字段；缺失时按后端同一公式
+            // 去税合计 = 未税金额 - 增值税 - 所得税 衍生，保证明细行与合计行都有值
+            ['关键人', '关键人2', '关键人3'].forEach(prefix => {
+                const netKey = prefix + '去税合计';
+                const isBlank = v => v === undefined || v === null || v === '';
+                if (!isBlank(row[netKey])) return;
+                const pretax = row[prefix + '未税金额'];
+                if (isBlank(pretax)) return;
+                row[netKey] = parseFloat((
+                    (parseFloat(pretax) || 0)
+                    - (parseFloat(row[prefix + '增值税']) || 0)
+                    - (parseFloat(row[prefix + '所得税']) || 0)
+                ).toFixed(2));
+            });
+            // 纯利润 = 毛利润 - 关键人未税金额 - 关键人2未税金额 - 关键人3未税金额 - 销售代表未去税金额
+            // 使用未税金额（pretax）而非去税合计（net），禁止使用含税金额扣减
+            const _grossProfit = parseFloat(row['毛利润'])             || 0;
+            const _kp1Pretax   = parseFloat(row['关键人未税金额'])     || 0;
+            const _kp2Pretax   = parseFloat(row['关键人2未税金额'])    || 0;
+            const _kp3Pretax   = parseFloat(row['关键人3未税金额'])    || 0;
+            const _srPretax    = parseFloat(row['销售代表未去税金额']) || 0;
+            row['纯利润'] = parseFloat(
+                (_grossProfit - _kp1Pretax - _kp2Pretax - _kp3Pretax - _srPretax).toFixed(2)
+            );
+        });
+    }
+
+    // ── 汇总行 ──────────────────────────────────────────────────────
+    function renderFooter(rows) {
+        const tfoot = document.getElementById('tableFoot');
+        if (!tfoot) return;
+
+        // 每列求和（仅 number / editable-number 类型）
+        const sums = {};
+        const isAmountCol = col => col.type === 'number' || col.type === 'editable-number';
+        COLS.forEach(col => { if (isAmountCol(col)) sums[col.key] = 0; });
+
+        // 税务筹划（tax_planning）类项目只有进项发票/采购付款，没有对应销售收入，
+        // 毛利润恒为负的纯支出成本。全局【毛利润】【纯利润】合计口径上严格排除这类
+        // 项目，避免其负值把正常业务的经营利润拉偏为负数；其余金额列（采购付款、
+        // 进项发票、增值税汇总等）不受影响，仍按全部口径正常累加。
+        rows.forEach(row => {
+            const isTaxPlanning = (row['_category'] || 'business') === 'tax_planning';
+            COLS.forEach(col => {
+                if (!isAmountCol(col)) return;
+                if (isTaxPlanning && (col.key === '毛利润' || col.key === '纯利润')) return;
+                sums[col.key] += parseFloat(row[col.key]) || 0;
+            });
+        });
+
+        const fmt = n => n === 0 ? '-' : '¥' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+        const cells = COLS.map((col, i) => {
+            const gs = col.groupStart ? ' group-start' : '';
+            if (i === 0) {
+                // 第一列（采购付款金额）左边还有「项目名称」列，合计标签放在固定列
+                // 固定列由 tfoot 第一个 td 处理，这里直接输出第一列数值
+                const n = sums[col.key] || 0;
+                const cls = n > 0 ? 'val-positive' : n < 0 ? 'val-negative' : 'val-neutral';
+                return `<td class="col-number${gs}"><span class="${cls}">${fmt(n)}</span></td>`;
+            }
+            if (isAmountCol(col)) {
+                const n = sums[col.key] || 0;
+                const cls = n > 0 ? 'val-positive' : n < 0 ? 'val-negative' : 'val-neutral';
+                return `<td class="col-number${gs}"><span class="${cls}">${fmt(n)}</span></td>`;
+            }
+            // 文本列 / 比率列：留空
+            return `<td class="${gs}"></td>`;
+        }).join('');
+
+        tfoot.innerHTML = `
+            <tr class="footer-row">
+                <td class="col-fixed footer-label">合计（${rows.length} 项）</td>
+                <td></td><!-- 对账期间列占位，与 tbody 行对齐 -->
+                ${cells}
+            </tr>`;
+    }
+
+    // ── 搜索过滤 ──────────────────────────────────────────────────
+    // 性能优化说明：
+    //   1) 每行过滤条件按"开销从低到高"排序——先做整数/键值精确比较（年/月/
+    //      业务类型/归属公司），命中率高且成本极低，能尽早短路跳过该行，
+    //      避免对大概率会被排除的行执行代价更高的字符串 includes() 匹配。
+    //   2) 本函数不再在内部触发 refreshLockStatus() 的网络请求——原实现会导致
+    //      每次键入字符都发起一次 /api/period_status 请求，是输入卡顿的主因
+    //      之一。锁定状态现在只在年/月筛选真正变化、加载数据、或锁定/解锁操作时刷新。
+    // 按当前筛选框的值计算过滤结果（纯计算，不触碰 DOM 渲染），
+    // filterData 与保存后的单行局部刷新共用。
+    function computeFilteredRows() {
+        const year      = document.getElementById('s-year').value.trim();
+        const month     = document.getElementById('s-month').value.trim();
+        // 业务类型：多选，selectedCategories 为空数组时表示"全部业务类型”，不过滤
+        // 归属公司：单选，'all' 表示"全部公司”，不过滤
+        const company   = document.getElementById('filter-company').value;
+        const name      = document.getElementById('s-name').value.trim().toLowerCase();
+        const salesRep  = document.getElementById('s-sales-rep').value.trim().toLowerCase();
+        const keyPerson = document.getElementById('s-key-person').value.trim().toLowerCase();
+
+        // 预先按空格分词一次，避免在 filter 回调内对每一行重复执行 split()
+        const nameWords      = name      ? name.split(/\s+/).filter(Boolean)      : null;
+        const salesRepWords  = salesRep  ? salesRep.split(/\s+/).filter(Boolean)  : null;
+        const keyPersonWords = keyPerson ? keyPerson.split(/\s+/).filter(Boolean) : null;
+
+        return tableData.filter(row => {
+            // ── 廉价条件优先：精确等值 / Set 包含判断，O(1) 级别 ──
+            // 年：精确等值匹配
+            if (year && String(row['_reconciliation_year'] || '') !== year) return false;
+            // 月：精确等值匹配
+            if (month && String(row['_reconciliation_month'] || '') !== month) return false;
+            // 业务类型：多选数组包含匹配；未选择或勾选"全部"时展示所有类型
+            if (selectedCategories.length > 0 && !selectedCategories.includes(row['_category'] || 'business')) return false;
+            // 归属公司：精确等值匹配；旧数据 _source 为空时后端已归为默认主体
+            if (company !== 'all' && (row['_source'] || getDefaultEntityCode()) !== company) return false;
+
+            // ── 较昂贵条件靠后：字符串小写转换 + 分词 includes() 匹配 ──
+            // 项目名称：分词模糊匹配（每个空格分隔的词都必须出现）
+            if (nameWords) {
+                const haystack = (row['项目名称'] || '').toLowerCase();
+                if (!nameWords.every(w => haystack.includes(w))) return false;
+            }
+            // 销售代表：分词模糊匹配
+            if (salesRepWords) {
+                const haystack = (row['销售代表名称'] || '').toLowerCase();
+                if (!salesRepWords.every(w => haystack.includes(w))) return false;
+            }
+            // 关键人：分词模糊匹配
+            if (keyPersonWords) {
+                const haystack = (row['关键人名称'] || '').toLowerCase();
+                if (!keyPersonWords.every(w => haystack.includes(w))) return false;
+            }
+            return true;
+        });
+    }
+
+    // keepPage === true 时保留当前页码（renderTable 内部会按新的总页数自动修正越界），
+    // 用于保存单个项目后的刷新；其余调用方（筛选框输入等）不传参，行为与此前一致：重置到第一页。
+    function filterData(keepPage) {
+        filteredData = computeFilteredRows();
+
+        const year      = document.getElementById('s-year').value.trim();
+        const month     = document.getElementById('s-month').value.trim();
+        const company   = document.getElementById('filter-company').value;
+        const name      = document.getElementById('s-name').value.trim();
+        const salesRep  = document.getElementById('s-sales-rep').value.trim();
+        const keyPerson = document.getElementById('s-key-person').value.trim();
+
+        const mc = document.getElementById('matchCount');
+        if (name || year || month || salesRep || keyPerson || selectedCategories.length > 0 || company !== 'all') {
+            mc.textContent = `找到 ${filteredData.length} 项`;
+        } else {
+            mc.textContent = '';
+        }
+
+        // 筛选结果集变化后重置到第一页，避免停留在一个已不存在的页码上
+        if (keepPage !== true) currentPage = 1;
+        renderTable();
+    }
+
+    // ── 保存单个项目后的局部刷新 ────────────────────────────────────
+    // 只向后端请求被修改的那一个项目（/api/view2/summary?project_id=），再按情况更新：
+    //   1) 排序键（业务类型 / 对账期间 / 项目名称）与筛选命中状态都没变：只替换该行的
+    //      <tr>，并用 renderFooter 刷新底部合计，其余行、页码、滚动位置、分组表头都不动；
+    //   2) 排序键变了：重排 tableData，再按当前筛选重渲染，保持当前页码；
+    //   3) 筛选命中状态变了（例如改了对账年月后不再属于当前筛选）：按当前筛选重渲染，保持页码；
+    //   4) 请求失败或数据异常：退回到全量重新加载，同样保持筛选与页码。
+    // 只读取数据库、不写入，对已有数据没有任何影响。
+    async function refreshSingleRow(projectId) {
+        const pid = Number(projectId);
+        if (!pid) { await loadData({ keepView: true }); return; }
+
+        const updateCounters = () => {
+            document.getElementById('rowCount').textContent = `共 ${tableData.length} 项`;
+        };
+
+        try {
+            const res  = await fetch(`/api/view2/summary?project_id=${pid}`);
+            const json = await res.json();
+            if (!json.success) throw new Error(json.error || '刷新失败');
+
+            const fresh = (json.data || [])[0];
+            const idx   = tableData.findIndex(r => Number(r['_project_id']) === pid);
+
+            // 项目已不可见（被删除或权限变化）：从本地移除后按当前筛选重渲染
+            if (!fresh) {
+                if (idx >= 0) {
+                    tableData.splice(idx, 1);
+                    updateCounters();
+                    filterData(true);
+                }
+                return;
+            }
+
+            computeInitialDerivedFields([fresh]);
+
+            // 本地还没有这一行（理论上较少见）：插入并整体重排
+            if (idx < 0) {
+                tableData.push(fresh);
+                tableData = sortRowsByCategoryGroup(tableData);
+                updateCounters();
+                filterData(true);
+                return;
+            }
+
+            const old = tableData[idx];
+            const sortKeyChanged =
+                (old['_category'] || '') !== (fresh['_category'] || '') ||
+                periodSortValue(old) !== periodSortValue(fresh) ||
+                String(old['项目名称'] || '') !== String(fresh['项目名称'] || '');
+            const wasVisible = filteredData.indexOf(old) >= 0;
+
+            tableData[idx] = fresh;
+
+            if (sortKeyChanged) {
+                tableData = sortRowsByCategoryGroup(tableData);
+                filterData(true);
+                setStatus('ok', '已更新 1 个项目');
+                return;
+            }
+
+            const nextFiltered = computeFilteredRows();
+            const nowVisible   = nextFiltered.indexOf(fresh) >= 0;
+
+            if (!wasVisible && !nowVisible) {
+                // 这一行本来就不在当前筛选结果里，页面上没有需要变化的内容
+                filteredData = nextFiltered;
+                return;
+            }
+
+            if (wasVisible !== nowVisible) {
+                // 命中状态变化：行数、分组计数、分页都会变，按当前筛选重渲染并保持页码
+                filterData(true);
+                setStatus('ok', '已更新 1 个项目');
+                return;
+            }
+
+            // 命中状态与排序位置都没变：只替换这一行
+            filteredData = nextFiltered;
+            const oldTr = document.querySelector(`#tableBody tr[data-pid="${pid}"]`);
+            if (oldTr) {
+                const tpl = document.createElement('template');
+                tpl.innerHTML = buildRowTr(fresh).trim();
+                oldTr.replaceWith(tpl.content.firstElementChild);
+            }
+            renderFooter(filteredData);
+            setStatus('ok', '已更新 1 个项目');
+        } catch (e) {
+            console.error('单行刷新失败，回退为全量刷新：', e);
+            await loadData({ keepView: true });
+        }
+    }
+
+    function clearSearch() {
+        ['s-name','s-year','s-month','s-sales-rep','s-key-person'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+        document.getElementById('filter-company').value = 'all';
+        // 重置业务类型多选：清空选中项，复选框全部取消勾选
+        selectedCategories = [];
+        document.querySelectorAll('#categoryOptionsList input[type="checkbox"]').forEach(cb => cb.checked = false);
+        updateCategoryAllCheckboxState();
+        updateCategoryTriggerText();
+        document.getElementById('categoryPanel').classList.remove('open');
+        filteredData = tableData;
+        document.getElementById('matchCount').textContent = '';
+        currentPage = 1;
+        renderTable();
+    }
+
+    // ── 渲染表格 ──────────────────────────────────────────────────
+    // 性能优化说明：
+    //   1) 分页——仅将当前页（默认 50 条）的行渲染进 tbody，而不是把 filteredData
+    //      全量展开成 DOM 节点。合计行 renderFooter() 依然基于全量 filteredData
+    //      计算，数字始终准确，与当前查看的是哪一页无关。
+    //   2) "纯利润"列不再在每次渲染时对每一行重新计算——初次加载数据时
+    //      （computeInitialDerivedFields）已经维护好这个值，renderTable
+    //      只需直接读取 row['纯利润']，汇总表已只读化，不存在编辑提交路径。
+    function renderTable() {
+        const tbody = document.getElementById('tableBody');
+        // 始终使用 filteredData（搜索无结果时正确显示空状态，而不是回退全量）
+        const rows = filteredData;
+        if (!rows.length) {
+            // 先清空合计行，再显示空状态，防止残留上次渲染的旧合计数据
+            renderFooter([]);
+            tbody.innerHTML = `<tr><td colspan="${COLS.length + 2}"><div class="empty-state">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+                </svg>
+                <span>暂无对账项目数据</span>
+            </div></td></tr>`;
+            renderPaginationBar();
+            return;
+        }
+
+        renderFooter(rows);
+
+        // 仅切出当前页的数据用于渲染 DOM 行，大幅减少每次渲染需要生成的
+        // <td> 节点数量（例如 442 行 × 45 列 → 50 行 × 45 列）
+        totalPages  = Math.max(1, Math.ceil(rows.length / pageSize));
+        currentPage = Math.min(Math.max(1, currentPage), totalPages);
+        const pageStart = (currentPage - 1) * pageSize;
+        const pageRows = rows.slice(pageStart, currentPage * pageSize);
+
+        // 分组表头所需：每个分类在当前筛选结果中的项目数、分类展示名
+        const catCounts = new Map();
+        rows.forEach(r => {
+            const k = r['_category'] || '';
+            catCounts.set(k, (catCounts.get(k) || 0) + 1);
+        });
+        const catNameMap = new Map(_categoriesCache.map(c => [c.key, c.display_name]));
+        const catLabel = k => (k ? (catNameMap.get(k) || k) : '未分类');
+
+        tbody.innerHTML = pageRows.map((row, ri) => {
+            // 与上一行分类不同时插入分组表头；每页首行也补一个表头，
+            // 若该页首行延续上一页的分类则标注"续"
+            const catKey   = row['_category'] || '';
+            const prevRow  = pageStart + ri > 0 ? rows[pageStart + ri - 1] : null;
+            const isNewGroup = !prevRow || (prevRow['_category'] || '') !== catKey;
+            const groupHeaderHtml = (isNewGroup || ri === 0)
+                ? `<tr class="group-header-row">
+                    <td colspan="${COLS.length + 2}">
+                        <div class="group-header-inner">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                            <span>${escAttr(catLabel(catKey))}</span>
+                            <span class="group-header-count">(${catCounts.get(catKey) || 0})</span>
+                            ${isNewGroup ? '' : '<span class="group-header-cont">续</span>'}
+                        </div>
+                    </td>
+                </tr>`
+                : '';
+            return groupHeaderHtml + buildRowTr(row);
+        }).join('');
+
+        renderPaginationBar();
+    }
+
+    // 生成单个项目行的 <tr> HTML（不含分组表头）。整表渲染（renderTable）与
+    // 保存后的单行局部替换（refreshSingleRow）共用这一个函数，保证两条路径
+    // 渲染出的行完全一致。
+    function buildRowTr(row) {
+            // isRowLocked 必须在 COLS.map 之前定义，否则 const 会产生 TDZ 错误导致渲染崩溃
+            const isRowLocked = (typeof _currentLockStatus === 'boolean') ? _currentLockStatus : false;
+
+            // 汇总表已全面只读化：所有列（包括原来带橙色编辑标记的
+            // editable-number/editable-rate/editable-text/invoice-vat-rate）
+            // 一律渲染成纯文本展示。修改这些字段统一改到「项目属性配置大弹窗」里
+            // 进行（整行点击打开），不再支持在表格单元格里直接改。锁定行的降色
+            // 视觉（cell-locked）在只读态下已无实际意义，一并移除。
+            const pid = row['_project_id'];
+
+            const ryear  = row['_reconciliation_year']  || '';
+            const rmonth = row['_reconciliation_month'] || '';
+            const company = row['_source'] || getDefaultEntityCode();
+
+            const cells = COLS.map(col => {
+                const val = row[col.key];
+                const gs  = col.groupStart ? ' group-start' : '';
+
+                // 卡槽金额汇总 6 列：单元格自己的 onclick 用 stopPropagation
+                // 截断事件冒泡，不让外层 <tr> 的 openProjectContextModalFromRow
+                // 触发，转而就地弹出该项目的卡槽对账弹窗。
+                // 注意 1：slotClass 必须拼进已有的 class="..." 里，而不能作为独立
+                // 的第二个 class 属性附加到 <td> 上——HTML 解析器遇到重复的
+                // class 属性时只认第一个，第二个会被静默忽略，导致样式和
+                // 选择器都定位不到该单元格。
+                // 注意 2：项目名称来自数据库自由文本，可能含双引号/单引号，
+                // 不能直接拼进 onclick="...('...')" 字符串里（会破坏属性值甚至
+                // 注入任意 JS）。改用 data-* 属性 + escAttr 转义，再统一交给
+                // handleSlotCellClick(this) 从 dataset 里读取，从根源上避免拼接。
+                const slotClass  = col.slotGroup ? ' slot-jump-cell' : '';
+                const slotOnclick = col.slotGroup
+                    ? ` onclick="event.stopPropagation(); handleSlotCellClick(this)"` +
+                      ` data-project-id="${pid}" data-year="${escAttr(ryear)}" data-month="${escAttr(rmonth)}"` +
+                      ` data-company="${escAttr(company)}" data-project-name="${escAttr(row['项目名称'] || '')}"` +
+                      ` title="点击弹出该项目卡槽进行对账"`
+                    : '';
+
+                if (col.type === 'invoice-vat-rate') {
+                    let rate = parseFloat(val);
+                    if (isNaN(rate) || rate === 0) rate = 13;
+                    if (rate > 0 && rate < 1) rate = Math.round(rate * 100);  // 0.13 → 13
+                    rate = Math.round(rate);
+                    return `<td class="invoice-vat-rate-cell${gs}"><span class="rate-pill">${rate}%</span></td>`;
+                }
+
+                if (col.type === 'text') {
+                    // 文本列：多个公司名换行显示
+                    const lines = val ? String(val).split('\n').filter(s => s.trim()) : [];
+                    const html  = lines.length > 1
+                        ? lines.map(s => `<span class="company-line">${s.trim()}</span>`).join('')
+                        : (val || '-');
+                    return `<td class="col-text col-multiline${gs}${slotClass}"${slotOnclick}>${html}</td>`;
+                }
+
+                if (col.type === 'editable-text') {
+                    // 原来可编辑的姓名类文本列（关键人/销售代表名称），现在纯展示
+                    return `<td class="col-text${gs}">${val || '-'}</td>`;
+                }
+
+                // 税务筹划（tax_planning）类项目只有进项发票/采购付款，没有对应销售
+                // 收入，毛利润恒为负的纯支出成本——单行展示上【毛利润】【纯利润】
+                // 两列不展示这个负成本数额，直接显示空横杠，与全局汇总口径排除
+                // 该类项目保持一致。
+                const isTaxPlanningProfitCol = (row['_category'] || 'business') === 'tax_planning'
+                    && (col.key === '毛利润' || col.key === '纯利润');
+                if (isTaxPlanningProfitCol) {
+                    return `<td class="col-number${gs}"><span class="val-neutral">-</span></td>`;
+                }
+
+                // 剩余全部按只读数值列渲染（覆盖 number / editable-number / editable-rate）
+                const isRate = col.type === 'editable-rate';
+                if (isRate) {
+                    const n = parseFloat(val) || 0;
+                    const display = n === 0 ? '-' : n.toFixed(2) + '%';
+                    return `<td class="col-number${gs}"><span class="val-neutral">${display}</span></td>`;
+                }
+                const numVal = parseFloat(val) || 0;
+                const cls = numVal > 0 ? 'val-positive' : numVal < 0 ? 'val-negative' : 'val-neutral';
+                const display = numVal === 0 ? '-' : '¥' + numVal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                return `<td class="col-number${gs}${slotClass}"${slotOnclick}><span class="${cls}">${display}</span></td>`;
+            }).join('');
+
+            const nameCell = row['项目名称'] || '-';
+            const nameTitleAttr = row['项目名称'] ? ` title="${escAttr(row['项目名称'])}"` : '';
+            const isPending = rmonth === '待定';
+
+            let periodDisplay;
+            if (isPending) {
+                periodDisplay = `${ryear ? ryear + ' · ' : ''}<span class="badge badge-warning">待定</span>`;
+            } else if (ryear && rmonth) {
+                periodDisplay = `${ryear}-${String(rmonth).padStart(2, '0')}`;
+            } else if (ryear || rmonth) {
+                periodDisplay = ryear || rmonth;
+            } else {
+                periodDisplay = `<span style="color:var(--c-475569);font-size:11px;">未设置</span>`;
+            }
+
+            let rowClassList = ['row-clickable'];
+            if (isPending)   rowClassList.push('row-pending');
+            if (isRowLocked) rowClassList.push('row-locked');
+            const rowClassAttr = ` class="${rowClassList.join(' ')}"`;
+
+            // 汇总表全面只读化后，唯一的编辑入口就是整行点击打开「项目属性配置大弹窗」——
+            // 不再有单独的对账期间快速编辑格、发票税率切换格、项目名称详情链接三处各自的
+            // 点击行为，点在这一行的任意位置（任意单元格）都触发同一个弹窗。
+            return `<tr${rowClassAttr} data-pid="${pid}"
+                onclick="openProjectContextModalFromRow(${pid})"
+                title="点击打开项目属性配置">
+                <td class="col-project col-sticky"${nameTitleAttr}>${nameCell}</td>
+                <td style="text-align:center; white-space:nowrap; font-size:13px; color:var(--c-cbd5e1);">
+                    ${periodDisplay}
+                </td>
+                ${cells}
+            </tr>`;
+    }
+
+    // ── 分页控件 ──────────────────────────────────────────────────
+    function renderPaginationBar() {
+        const bar   = document.getElementById('paginationBar');
+        const info  = document.getElementById('paginationInfo');
+        const indic = document.getElementById('pageIndicator');
+        if (!bar || !info || !indic) return;
+
+        const total = filteredData.length;
+        if (total === 0) {
+            info.textContent = '暂无数据';
+            indic.textContent = '0 / 0';
+            ['pageFirstBtn', 'pagePrevBtn', 'pageNextBtn', 'pageLastBtn'].forEach(id => {
+                const btn = document.getElementById(id);
+                if (btn) btn.disabled = true;
+            });
+            return;
+        }
+
+        const start = (currentPage - 1) * pageSize + 1;
+        const end   = Math.min(currentPage * pageSize, total);
+        info.textContent = `显示第 ${start}-${end} 项，共 ${total} 项`;
+        indic.textContent = `${currentPage} / ${totalPages}`;
+
+        const atFirst = currentPage <= 1;
+        const atLast  = currentPage >= totalPages;
+        const setDisabled = (id, disabled) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.disabled = disabled;
+        };
+        setDisabled('pageFirstBtn', atFirst);
+        setDisabled('pagePrevBtn',  atFirst);
+        setDisabled('pageNextBtn',  atLast);
+        setDisabled('pageLastBtn',  atLast);
+    }
+
+    function goToPage(page) {
+        const target = Math.min(Math.max(1, page), totalPages);
+        if (target === currentPage) return;
+        currentPage = target;
+        renderTable();
+        // 切页后回到表格顶部，避免用户误以为翻页失败
+        document.querySelector('.table-container')?.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function onPageSizeChange() {
+        const select = document.getElementById('pageSizeSelect');
+        pageSize = parseInt(select.value, 10) || 50;
+        currentPage = 1;
+        renderTable();
+    }
+
+    // ── 初始化 ──────────────────────────────────────────────────────
+    // 年份筛选框默认填入当前自然年，避免用户打开页面时看到空白占位符、
+    // 且不清楚当前展示的到底是哪一年的数据；数据本身仍是一次性全量加载
+    // （filterData 是纯前端过滤，不影响 /api/view2/summary 的请求），
+    // 因此这里只需在 loadData 完成后应用一次默认年份过滤即可。
+    //
+    // 事故复盘：这段 window.onload 曾在一次死代码清理中被误删（连坐删除，
+    // 当时清理的是紧邻它下方的单元格内联编辑/弹窗旧代码，行号范围算多了几行），
+    // 导致 loadData() 从未被调用，页面永久停留在 HTML 里写死的
+    // "正在加载数据..." 占位状态，表格永远空白。删除大段死代码前必须先精确
+    // 核对起止行号紧邻的上下文，而不能只看要删的函数名。
+    window.onload = async function () {
+        const yearInput = document.getElementById('s-year');
+        if (yearInput && !yearInput.value) {
+            yearInput.value = String(new Date().getFullYear());
+        }
+        await loadData();
+        filterData();
+        refreshLockStatus();
+
+        // 仪表板"去对账 →"穿透跳转：URL 带 ?highlight_project_id=<pid> 时，
+        // 直接打开该项目的「项目属性配置大弹窗」——这正是本页唯一的对账
+        // 操作入口（整行点击触发的同一个弹窗），比在分页表格里视觉定位一行
+        // 更直接可靠，不受当前分页/筛选条件影响。
+        const _highlightPid = new URLSearchParams(window.location.search).get('highlight_project_id');
+        if (_highlightPid && typeof openProjectContextModalFromRow === 'function') {
+            openProjectContextModalFromRow(parseInt(_highlightPid, 10));
+        }
+    };
+</script>
+
+<!-- 跨标签页数据变更通知（画布/弹窗变更后自动静默刷新本表） -->
+<script src="{{ url_for('static', filename='js/sync_bus.js') }}"></script>
+
+<!-- 项目属性配置大弹窗（共享组件，与 project_canvas.html 共用同一份逻辑） -->
+{% include '_project_context_modal.html' %}
+<script src="{{ url_for('static', filename='js/project_context_modal.js') }}"></script>
+{% include '_legacy_import_modal.html' %}
+<script src="{{ url_for('static', filename='js/legacy_import.js') }}"></script>
+<script>
+    // 汇总表的整行点击入口：只有 project_id，没有现成的 context_id（这一行可能
+    // 从来没配置过项目属性），所以调用 by_project 的 get-or-create 接口，让弹窗自己
+    // 决定是编辑已有记录还是新建一条空记录。
+    function openProjectContextModalFromRow(projectId) {
+        if (!projectId) return;
+        window.ProjectContextModal.open({
+            projectId: projectId,
+            onSaved: async (saved) => {
+                await refreshSingleRow((saved && saved.projectId) || projectId);
+            }
+        });
+    }
+
+    // ── 跨标签页静默同步 ────────────────────────────────────────────
+    // 财务对账画布 / 项目属性弹窗（可能在另一个标签页）改动数据后，通过 FinanceSync
+    // 通知本页：300ms 防抖后静默拉取全量汇总数据，替换数据集并按"当前筛选框的值 +
+    // 当前页码"重绘，同时保留表格纵/横向滚动位置，不重置任何筛选条件。
+    // 标签页处于后台时只打脏标记，切回前台再刷新（或距上次加载超过 2 秒时刷新）。
+    const SYNC_SLOT_KEYS = ['采购付款金额', '进项发票金额', '进项发票公司名称', '销项发票金额', '销项发票公司名称', '销售收款金额'];
+    const SYNC_DEBOUNCE_MS = 300;
+    const SYNC_STALE_MS = 2000;
+    const SYNC_FLASH_MS = 1600;
+    var _syncLastLoadAt = Date.now();
+    let _syncDirty = false;
+    let _syncTimer = null;
+    let _syncRunning = false;
+    let _syncRerun = false;
+    const _syncPendingPids = new Set();
+
+    function slotSignature(row) {
+        return SYNC_SLOT_KEYS.map(k => String(row[k] == null ? '' : row[k])).join('\u0001');
+    }
+
+    function flashSlotCells(pids) {
+        pids.forEach(pid => {
+            const tr = document.querySelector(`#tableBody tr[data-pid="${pid}"]`);
+            if (!tr) return;
+            tr.querySelectorAll('.slot-jump-cell').forEach(td => {
+                td.classList.remove('slot-sync-flash');
+                void td.offsetWidth;
+                td.classList.add('slot-sync-flash');
+                setTimeout(() => td.classList.remove('slot-sync-flash'), SYNC_FLASH_MS);
+            });
+        });
+    }
+
+    async function silentRefreshSummary() {
+        if (_syncRunning) { _syncRerun = true; return; }
+        _syncRunning = true;
+        const notified = new Set(_syncPendingPids);
+        _syncPendingPids.clear();
+        _syncDirty = false;
+        try {
+            const res  = await fetch('/api/view2/summary', { cache: 'no-store' });
+            const json = await res.json();
+            if (!json.success) throw new Error(json.error || '刷新失败');
+
+            const container = document.querySelector('.table-container');
+            const scrollTop  = container ? container.scrollTop  : 0;
+            const scrollLeft = container ? container.scrollLeft : 0;
+            const winX = window.scrollX, winY = window.scrollY;
+
+            const oldSigs = new Map(tableData.map(r => [Number(r['_project_id']), slotSignature(r)]));
+
+            const fresh = json.data || [];
+            computeInitialDerivedFields(fresh);
+            tableData = sortRowsByCategoryGroup(fresh);
+            filterData(true);
+            document.getElementById('rowCount').textContent = `共 ${tableData.length} 项`;
+
+            if (container) { container.scrollTop = scrollTop; container.scrollLeft = scrollLeft; }
+            window.scrollTo(winX, winY);
+
+            const toFlash = new Set(notified);
+            tableData.forEach(r => {
+                const pid = Number(r['_project_id']);
+                if (oldSigs.has(pid) && oldSigs.get(pid) !== slotSignature(r)) toFlash.add(pid);
+            });
+            flashSlotCells(toFlash);
+
+            _syncLastLoadAt = Date.now();
+            setStatus('ok', '已自动同步最新对账数据');
+        } catch (e) {
+            console.error('跨标签页静默刷新失败：', e);
+            _syncDirty = true;
+        } finally {
+            _syncRunning = false;
+            if (_syncRerun) { _syncRerun = false; scheduleSilentRefresh(); }
+        }
+    }
+
+    function scheduleSilentRefresh() {
+        clearTimeout(_syncTimer);
+        _syncTimer = setTimeout(() => {
+            if (document.hidden) { _syncDirty = true; return; }
+            silentRefreshSummary();
+        }, SYNC_DEBOUNCE_MS);
+    }
+
+    if (window.FinanceSync) {
+        window.FinanceSync.onProjectUpdated(msg => {
+            if (msg.projectId) _syncPendingPids.add(Number(msg.projectId));
+            _syncDirty = true;
+            scheduleSilentRefresh();
+        });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return;
+        if (_syncDirty || Date.now() - _syncLastLoadAt > SYNC_STALE_MS) scheduleSilentRefresh();
+    });
+
+    // 卡槽金额汇总 6 列（采购付款金额/进项发票金额/进项发票公司名称/
+    // 销项发票金额/销项发票公司名称/销售收款金额）专属的点击行为：就地弹出
+    // 该项目的卡槽对账卡片，而不是跳转离开当前页、也不是弹出项目属性配置
+    // 弹窗。弹窗内用 iframe 嵌入 /project_canvas 的 embed=1 单项目模式——
+    // 该模式此前就已经实现好了"只展示这一个项目行 + 隐藏工具栏/筛选栏"，
+    // 这里直接复用，避免另起一套 UI 来重复实现拖拽对账逻辑。
+    // 供拼接进 HTML 属性值（如 data-project-name="..."）的转义，防止项目
+    // 名称里的引号/尖括号破坏属性边界或被当成额外标签解析。
+    function escAttr(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    // 卡槽金额汇总列的 onclick 统一入口：从触发元素的 data-* 属性里读取
+    // 弹窗所需参数——浏览器在解析 HTML 属性时已经完成了 &quot; 等实体的
+    // 反转义，dataset 拿到的就是原始项目名称，不需要再手动处理。
+    function handleSlotCellClick(cellEl) {
+        const { projectId, year, month, company, projectName } = cellEl.dataset;
+        openReconciliationSlotModal(projectId, year, month, company, projectName);
+    }
+
+    function openReconciliationSlotModal(projectId, year, month, company, projectName) {
+        if (!projectId) return;
+        const params = new URLSearchParams();
+        params.set('embed', '1');
+        params.set('project_id', projectId);
+        if (year)  params.set('year', year);
+        // 对账期间为"待定"时没有明确月份，不传 month，embed 模式只按 project_id 定位目标行
+        if (month && month !== '待定') params.set('month', month);
+        if (company) params.set('company', company);
+
+        const overlay = document.getElementById('srmOverlay');
+        const iframe  = document.getElementById('srmIframe');
+        const titleEl = document.getElementById('srmProjectName');
+        const subEl   = document.getElementById('srmSubtitle');
+
+        titleEl.textContent = projectName || '项目卡槽对账';
+        subEl.textContent   = [year && `${year}年`, month && month !== '待定' && `${month}月`].filter(Boolean).join('') || '对账期间：待定';
+        iframe.src = `/project_canvas?${params.toString()}`;
+        overlay.classList.add('srm-visible');
+    }
+
+    function closeReconciliationSlotModal() {
+        const overlay = document.getElementById('srmOverlay');
+        const iframe  = document.getElementById('srmIframe');
+        overlay.classList.remove('srm-visible');
+        // 清空 src 而不是仅仅隐藏：iframe 里的对账画布持有一份自己的项目/卡片
+        // 数据快照，如果不重置，下次换一个项目打开弹窗时旧数据会先闪一下，
+        // 且拖拽产生的过期状态可能被误用。
+        iframe.src = 'about:blank';
+    }
+    </script>
+
+<!-- 卡槽对账弹窗：iframe 内嵌 /project_canvas?embed=1，仅展示目标项目的
+     4 个卡槽，供财务直接拖拽卡片完成对账，无需离开汇总表页面。 -->
+<div class="srm-overlay" id="srmOverlay" aria-hidden="true">
+  <div class="srm-modal" role="dialog" aria-modal="true" aria-labelledby="srmProjectName">
+    <div class="srm-header">
+      <div>
+        <div class="srm-title" id="srmProjectName">项目卡槽对账</div>
+        <div class="srm-subtitle" id="srmSubtitle"></div>
+      </div>
+      <div class="srm-actions">
+        <button type="button" class="srm-close srm-icon-btn" id="srmFullscreenBtn" aria-label="全屏" aria-pressed="false" title="全屏"></button>
+        <button type="button" class="srm-close" id="srmCloseBtn" aria-label="关闭">&times;</button>
+      </div>
+    </div>
+    <div class="srm-body">
+      <iframe id="srmIframe" src="about:blank" title="项目卡槽对账"></iframe>
+    </div>
+  </div>
+</div>
+<script>
+    document.getElementById('srmCloseBtn').addEventListener('click', closeReconciliationSlotModal);
+    const SRM_ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+    const SRM_ICON_COLLAPSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3a2 2 0 0 0 2-2V3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>';
+    function setReconciliationSlotFullscreen(on) {
+        const overlay = document.getElementById('srmOverlay');
+        const btn = document.getElementById('srmFullscreenBtn');
+        overlay.classList.toggle('srm-fullscreen', on);
+        btn.innerHTML = on ? SRM_ICON_COLLAPSE : SRM_ICON_EXPAND;
+        const label = on ? '退出全屏' : '全屏';
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    setReconciliationSlotFullscreen(false);
+    document.getElementById('srmFullscreenBtn').addEventListener('click', () => {
+        setReconciliationSlotFullscreen(!document.getElementById('srmOverlay').classList.contains('srm-fullscreen'));
+    });
+    document.getElementById('srmOverlay').addEventListener('click', (e) => {
+        if (e.target.id === 'srmOverlay') closeReconciliationSlotModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('srmOverlay').classList.contains('srm-visible')) {
+            closeReconciliationSlotModal();
+        }
+    });
+</script>
+</body>
+</html>

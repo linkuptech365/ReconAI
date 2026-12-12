@@ -1,0 +1,435 @@
+/*
+ * 项目属性配置大弹窗（共享组件）样式
+ * 类名统一加 pcm- 前缀，避免与 project_canvas.html / view2.html 各自现有的
+ * .modal / .card-detail-modal 等历史样式发生冲突——两个页面的深色主题配色
+ * 基本一致（背景 var(--c-0f1419)，强调色紫蓝 var(--c-5e6ad2)），这里延用同一套色板保持统一感。
+ */
+
+.pcm-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: var(--c-r5-8-12-a0_72);
+  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.pcm-overlay.pcm-visible {
+  display: flex;
+}
+
+.pcm-modal {
+  width: 100%;
+  max-width: 860px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-131822);
+  border: 1px solid var(--c-r148-163-184-a0_14);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px var(--c-r0-0-0-a0_5);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--c-e2e8f0);
+  font-size: 13px;
+}
+
+.pcm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--c-r148-163-184-a0_1);
+  flex-shrink: 0;
+}
+
+.pcm-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-f1f5f9);
+}
+
+.pcm-subtitle {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--c-94a3b8);
+}
+
+.pcm-close {
+  background: transparent;
+  border: none;
+  color: var(--c-94a3b8);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.pcm-close:hover {
+  background: var(--c-r148-163-184-a0_12);
+  color: var(--c-f1f5f9);
+}
+
+.pcm-lock-banner,
+.pcm-error-banner {
+  margin: 14px 22px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+
+.pcm-lock-banner {
+  background: var(--c-r245-158-11-a0_12);
+  border: 1px solid var(--c-r245-158-11-a0_35);
+  color: var(--c-fbbf24);
+}
+
+.pcm-error-banner {
+  background: var(--c-r248-113-113-a0_12);
+  border: 1px solid var(--c-r248-113-113-a0_35);
+  color: var(--c-f87171);
+}
+
+.pcm-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 6px;
+}
+
+.pcm-section {
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--c-r148-163-184-a0_08);
+}
+
+.pcm-section:last-child {
+  border-bottom: none;
+  margin-bottom: 4px;
+}
+
+.pcm-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.pcm-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-cbd5e1);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  margin-bottom: 12px;
+}
+
+.pcm-section-header .pcm-section-title {
+  margin-bottom: 0;
+}
+
+.pcm-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.pcm-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.pcm-grid-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.pcm-readonly-row {
+  margin-top: 10px;
+}
+
+.pcm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pcm-field > span {
+  font-size: 11px;
+  color: var(--c-94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pcm-input {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--c-r15-20-25-a0_6);
+  border: 1px solid var(--c-r148-163-184-a0_18);
+  border-radius: 7px;
+  color: var(--c-f1f5f9);
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.pcm-input:focus {
+  border-color: var(--c-5e6ad2);
+  background: var(--c-r94-106-210-a0_08);
+}
+
+.pcm-input[readonly],
+.pcm-input:disabled,
+.pcm-input:disabled ~ * {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 过单开关关闭时，留点比例/固定金额/说明整组一起变灰，视觉上强调"这组字段
+   当前不生效"，而不只是单个输入框看起来禁用（更符合"整体禁用变灰"的预期）。 */
+.pcm-fields-disabled {
+  opacity: 0.5;
+}
+
+.pcm-textarea {
+  min-height: 72px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.pcm-field.pcm-readonly output {
+  display: block;
+  padding: 8px 10px;
+  background: var(--c-r148-163-184-a0_06);
+  border: 1px solid var(--c-r148-163-184-a0_1);
+  border-radius: 7px;
+  color: var(--c-cbd5e1);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pcm-pool-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-34d399);
+}
+
+.pcm-pool-hint[hidden] {
+  display: none;
+}
+
+.pcm-field.pcm-readonly-highlight output {
+  color: var(--c-34d399);
+  border-color: var(--c-r52-211-153-a0_25);
+  background: var(--c-r52-211-153-a0_08);
+}
+
+.pcm-rate-toggle {
+  padding: 8px 10px;
+  background: var(--c-r94-106-210-a0_14);
+  border: 1px solid var(--c-r94-106-210-a0_35);
+  border-radius: 7px;
+  color: var(--c-818cf8);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.pcm-rate-toggle:hover {
+  background: var(--c-r94-106-210-a0_22);
+}
+
+.pcm-rate-toggle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pcm-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 12px;
+}
+
+.pcm-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--c-cbd5e1);
+  user-select: none;
+}
+
+.pcm-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.pcm-switch-track {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  flex-shrink: 0;
+  background: var(--c-r148-163-184-a0_22);
+  border-radius: 999px;
+  transition: background 0.18s;
+}
+
+.pcm-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  background: var(--c-e2e8f0);
+  border-radius: 50%;
+  transition: transform 0.18s;
+}
+
+.pcm-switch input:checked + .pcm-switch-track {
+  background: var(--c-5e6ad2);
+}
+
+.pcm-switch input:checked + .pcm-switch-track::after {
+  transform: translateX(15px);
+}
+
+.pcm-switch input:disabled + .pcm-switch-track {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pcm-hint {
+  font-size: 11px;
+  color: var(--c-64748b);
+  line-height: 1.6;
+  margin-top: 4px;
+}
+
+.pcm-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.pcm-tab {
+  padding: 5px 12px;
+  background: var(--c-r148-163-184-a0_08);
+  border: 1px solid var(--c-r148-163-184-a0_16);
+  border-radius: 6px;
+  color: var(--c-94a3b8);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.pcm-tab:hover {
+  color: var(--c-cbd5e1);
+}
+
+.pcm-tab.active {
+  background: var(--c-r94-106-210-a0_22);
+  border-color: var(--c-r94-106-210-a0_45);
+  color: var(--c-818cf8);
+}
+
+.pcm-kp-panel {
+  display: none;
+}
+
+.pcm-kp-panel.active {
+  display: block;
+}
+
+.pcm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--c-r148-163-184-a0_1);
+  flex-shrink: 0;
+}
+
+.pcm-save-state {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--c-64748b);
+}
+
+.pcm-save-state.pcm-state-saving { color: var(--c-94a3b8); }
+.pcm-save-state.pcm-state-saved  { color: var(--c-34d399); }
+.pcm-save-state.pcm-state-error  { color: var(--c-f87171); }
+
+.pcm-btn {
+  padding: 8px 18px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: filter 0.15s, opacity 0.15s;
+}
+
+.pcm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pcm-btn-ghost {
+  background: var(--c-r148-163-184-a0_1);
+  color: var(--c-94a3b8);
+}
+
+.pcm-btn-ghost:hover {
+  filter: brightness(1.15);
+}
+
+.pcm-btn-primary {
+  background: var(--c-5e6ad2);
+  color: var(--c-ffffff);
+}
+
+.pcm-btn-primary:hover {
+  filter: brightness(1.1);
+}
+
+@media (max-width: 720px) {
+  .pcm-grid-3,
+  .pcm-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* 跨主体协作关联区块 */
+.pcm-link-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pcm-link-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}

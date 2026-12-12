@@ -1,0 +1,27 @@
+services:
+  finance-web:
+    build: .
+    image: finance-web:latest
+    container_name: finance-web
+    restart: unless-stopped
+    ports:
+      # 默认只对本机开放；需要局域网直连时改为 "5000:5000"，生产环境建议前置 Nginx
+      - "127.0.0.1:5000:5000"
+    environment:
+      TZ: Asia/Shanghai
+      HOST: 0.0.0.0
+      FINANCE_CONFIG: /app/config/config.yaml
+      # 建议在 .env 里设置固定密钥，避免容器重建后登录会话失效：
+      # SECRET_KEY: ${SECRET_KEY:-}
+    volumes:
+      - ./data:/app/data
+      - ./backups:/app/backups
+      - ./uploads:/app/uploads
+      # 把 config.example.yaml 复制为 config/config.yaml 后按需修改；不存在时使用内置默认值
+      - ./config:/app/config
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

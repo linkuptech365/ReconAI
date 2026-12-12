@@ -1,0 +1,310 @@
+/**
+ * 通用卡片合并功能CSS样式
+ * 支持左右两侧卡片分别合并
+ * 合并后的卡片左侧的仍然在左侧，右侧的仍然在右侧
+ */
+
+/* 通用合并卡片样式 */
+.merged-card.universal-merged {
+    border: 3px solid #6f42c1;
+    border-left: 8px solid #6f42c1;
+    background: linear-gradient(135deg, #ffffff 0%, #f9f7ff 100%);
+    box-shadow: 0 5px 20px rgba(111, 66, 193, 0.3);
+    width: 320px;
+    min-height: 250px;
+    z-index: 1000;
+    transition: all 0.3s ease;
+}
+
+/* 左侧合并卡片样式 */
+.merged-card.left-merged {
+    border-color: #28a745;
+    border-left-color: #28a745;
+    background: linear-gradient(135deg, #ffffff 0%, #f8fff9 100%);
+    box-shadow: 0 5px 20px rgba(40, 167, 69, 0.3);
+}
+
+/* 右侧合并卡片样式 */
+.merged-card.right-merged {
+    border-color: #007bff;
+    border-left-color: #007bff;
+    background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
+    box-shadow: 0 5px 20px rgba(0, 123, 255, 0.3);
+}
+
+.merged-card.universal-merged:hover {
+    box-shadow: 0 8px 25px rgba(111, 66, 193, 0.4);
+    transform: translateY(-2px);
+}
+
+/* 磁吸效果样式 - 使用与现有磁吸效果相同的类名 */
+.snapping {
+    border: 3px solid #28a745 !important;
+    box-shadow: 0 0 15px rgba(40, 167, 69, 0.7) !important;
+    animation: pulse-merge 1s infinite alternate;
+    z-index: 999 !important;
+}
+
+@keyframes pulse-merge {
+    from {
+        box-shadow: 0 0 10px rgba(40, 167, 69, 0.5);
+    }
+    to {
+        box-shadow: 0 0 20px rgba(40, 167, 69, 0.9);
+    }
+}
+
+/* 选择状态样式 */
+.selected-for-merge {
+    border: 3px solid #ffc107 !important;
+    background-color: rgba(255, 193, 7, 0.1) !important;
+    box-shadow: 0 0 10px rgba(255, 193, 7, 0.5) !important;
+}
+
+/* 合并卡片中的小卡片样式 */
+.merged-card .card-item {
+    padding: 8px 0;
+    border-bottom: 1px solid #f0f0f0;
+    transition: background-color 0.2s;
+}
+
+.merged-card .card-item:hover {
+    background-color: #f8f9fa;
+}
+
+.merged-card .card-item:last-child {
+    border-bottom: none;
+}
+
+/* 合并卡片标题样式 */
+.merged-card .merged-header {
+    background: linear-gradient(135deg, #6f42c1 0%, #5a32a3 100%);
+    color: white;
+    padding: 12px 15px;
+    border-radius: 8px 8px 0 0;
+    position: relative;
+}
+
+.merged-card.left-merged .merged-header {
+    background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+}
+
+.merged-card.right-merged .merged-header {
+    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+}
+
+.merged-card .merged-header::after {
+    content: '';
+    position: absolute;
+    bottom: -5px;
+    left: 20px;
+    right: 20px;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 3px;
+}
+
+/* 金额显示样式 */
+.merged-card .total-amount {
+    font-size: 24px;
+    font-weight: bold;
+    color: #6f42c1;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
+    margin: 15px 0;
+    text-align: center;
+}
+
+.merged-card.left-merged .total-amount {
+    color: #28a745;
+}
+
+.merged-card.right-merged .total-amount {
+    color: #007bff;
+}
+
+.merged-card .total-amount::before {
+    content: '¥';
+    font-size: 18px;
+    margin-right: 5px;
+    color: #28a745;
+}
+
+/* 卡片计数徽章 */
+.merged-card .card-count-badge {
+    background: rgba(255, 255, 255, 0.2);
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+/* 公司名称显示样式 */
+.merged-card .company-name-single {
+    font-weight: bold;
+    color: #333;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.merged-card .company-name-multiple {
+    font-size: 12px;
+    color: #555;
+    line-height: 1.4;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.merged-card .company-name-multiple .company-item {
+    margin-bottom: 4px;
+    padding-left: 10px;
+    position: relative;
+}
+
+.merged-card .company-name-multiple .company-item::before {
+    content: '•';
+    position: absolute;
+    left: 0;
+    color: #6f42c1;
+}
+
+.merged-card.left-merged .company-name-multiple .company-item::before {
+    color: #28a745;
+}
+
+.merged-card.right-merged .company-name-multiple .company-item::before {
+    color: #007bff;
+}
+
+/* 滚动条样式 */
+.merged-card .card-list {
+    max-height: 150px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #6f42c1 #f0f0f0;
+}
+
+.merged-card.left-merged .card-list {
+    scrollbar-color: #28a745 #f0f0f0;
+}
+
+.merged-card.right-merged .card-list {
+    scrollbar-color: #007bff #f0f0f0;
+}
+
+.merged-card .card-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.merged-card .card-list::-webkit-scrollbar-track {
+    background: #f0f0f0;
+    border-radius: 3px;
+}
+
+.merged-card .card-list::-webkit-scrollbar-thumb {
+    background: #6f42c1;
+    border-radius: 3px;
+}
+
+.merged-card.left-merged .card-list::-webkit-scrollbar-thumb {
+    background: #28a745;
+}
+
+.merged-card.right-merged .card-list::-webkit-scrollbar-thumb {
+    background: #007bff;
+}
+
+.merged-card .card-list::-webkit-scrollbar-thumb:hover {
+    background: #5a32a3;
+}
+
+.merged-card.left-merged .card-list::-webkit-scrollbar-thumb:hover {
+    background: #218838;
+}
+
+.merged-card.right-merged .card-list::-webkit-scrollbar-thumb:hover {
+    background: #0056b3;
+}
+
+/* 控制面板样式 */
+#universal-merge-controls {
+    animation: slide-in 0.3s ease;
+}
+
+@keyframes slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 合并卡片按钮样式 */
+.merged-card .unbind-btn {
+    background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+    border: none;
+    transition: all 0.2s;
+}
+
+.merged-card .unbind-btn:hover {
+    background: linear-gradient(135deg, #c82333 0%, #bd2130 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(220, 53, 69, 0.3);
+}
+
+.merged-card .move-btn {
+    background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+    border: none;
+    transition: all 0.2s;
+}
+
+.merged-card .move-btn:hover {
+    background: linear-gradient(135deg, #5a6268 0%, #545b62 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(108, 117, 125, 0.3);
+}
+
+/* 控制面板按钮样式 */
+#universal-merge-controls button {
+    transition: all 0.2s;
+}
+
+#universal-merge-controls button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+
+#universal-merge-controls button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+    #universal-merge-controls {
+        bottom: 80px;
+        right: 10px;
+        left: 10px;
+        width: auto;
+    }
+    
+    .merged-card.universal-merged {
+        width: 280px;
+    }
+}
+
+/* 状态指示器 */
+#selected-count, #left-merge-count, #right-merge-count {
+    font-weight: bold;
+    color: #6f42c1;
+}
+
+#left-merge-count {
+    color: #28a745;
+}
+
+#right-merge-count {
+    color: #007bff;
+}

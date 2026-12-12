@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="stylesheet" href="/static/css/theme-colors.css">
+    <meta charset="UTF-8">
+    <title>{{ brand.app_name }} - 进销项对账台</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        /* --- 对账清单样式 --- */
+        .matched-item {
+            background: #fff; border: 1px solid #dee2e6; padding: 10px 15px; 
+            border-radius: 10px; font-size: 13px; display: flex; align-items: center;
+            justify-content: space-between; min-width: 290px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin: 5px;
+        }
+        .info-tag { font-size: 11px; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .btn-unbind { color: #dc3545; cursor: pointer; border: none; background: none; font-weight: bold; padding: 5px; margin-left: 10px; }
+
+        /* 磁吸高亮效果 */
+        .snapping { 
+            border: 2px solid #198754 !important; 
+            box-shadow: 0 0 20px rgba(25,135,84,0.3) !important; 
+            transform: scale(1.03);
+            z-index: 500;
+        }
+
+        /* 画布容器 */
+        .canvas-wrapper {
+            height: calc(100vh - 150px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            margin: 0 40px 20px 40px;
+            background: #fafbfc;
+        }
+        #canvas { 
+            min-height: 1200px; 
+            position: relative;
+            width: 100%;
+        }
+
+        /* 卡片基础样式覆盖 - 进项蓝色系 */
+        .in-card {
+            position: absolute;
+            width: 280px;
+            padding: 15px;
+            border-radius: 12px;
+            cursor: grab;
+            z-index: 10;
+            user-select: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            transition: box-shadow 0.2s, transform 0.2s;
+            background: linear-gradient(135deg, #e8f4fd 0%, #d1ecf9 100%);
+            border: 1px solid #b8daff;
+        }
+        .in-card:hover {
+            box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+        }
+
+        /* 卡片基础样式覆盖 - 销项绿色系 */
+        .out-card {
+            position: absolute;
+            width: 280px;
+            padding: 15px;
+            border-radius: 12px;
+            cursor: grab;
+            z-index: 10;
+            user-select: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            transition: box-shadow 0.2s, transform 0.2s;
+            background: linear-gradient(135deg, #e8f8f0 0%, #d4edda 100%);
+            border: 1px solid #b1dfbb;
+        }
+        .out-card:hover {
+            box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+        }
+
+        /* 恢复按钮 */
+        .btn-restore-card {
+            font-size: 10px;
+            padding: 2px 6px;
+            background: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            cursor: pointer;
+            color: #666;
+            margin-top: 5px;
+            position: relative;
+            z-index: 100;
+        }
+        .btn-restore-card:hover {
+            background: #e9ecef;
+            border-color: #ccc;
+        }
+
+        /* --- 推荐关联样式 --- */
+        .suggestion-tag {
+            position: absolute;
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            white-space: nowrap;
+            pointer-events: auto;
+            cursor: pointer;
+            z-index: 5;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .suggestion-tag:hover {
+            transform: scale(1.1);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        .suggestion-tag.high { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .suggestion-tag.medium { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+        .suggestion-tag.low { background: #e2e3e5; color: #495057; border: 1px solid #d6d8db; }
+
+        .card.suggestion-highlight,
+        .in-card.suggestion-highlight,
+        .out-card.suggestion-highlight {
+            box-shadow: 0 0 12px rgba(40,167,69,0.35) !important;
+            border-color: #28a745 !important;
+        }
+
+        /* 推荐统计信息栏 */
+        .suggestion-info-bar {
+            display: none; align-items: center; gap: 16px;
+            padding: 8px 20px; margin: 0 40px 5px; font-size: 12px;
+            background: #f0faf4; border: 1px solid #c3e6cb; border-radius: 8px; color: #155724;
+        }
+        .suggestion-info-bar.active { display: flex; }
+        .suggestion-info-bar .legend { display: flex; align-items: center; gap: 4px; }
+        .suggestion-info-bar .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .suggestion-info-bar .dot.high { background: #28a745; }
+        .suggestion-info-bar .dot.medium { background: #fd7e14; }
+        .suggestion-info-bar .dot.low { background: #adb5bd; }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <strong style="color:#1a2a3a; border-right:1px solid #ddd; padding-right:15px;">进销项对账台</strong>
+    <span style="font-size: 12px; color: #666; margin-left: 10px;">左侧: 进项发票 (蓝) | 右侧: 销项发票 (绿)</span>
+    <a href="/" style="font-size: 13px; color: #666; text-decoration: none; margin-left: auto;">返回中心</a>
+</div>
+
+<div id="matched-container" class="matched-container">
+    <div class="matched-header">
+        <span>进销项对账清单 <small style="font-weight: normal; color: #999; margin-left: 10px;">(永久工单: 除手工取消外，不随刷新消失)</small></span>
+        <span id="matched-count" style="font-size: 12px; color: #666;">0 条记录</span>
+    </div>
+    <div id="matched-list" class="matched-list"></div>
+</div>
+
+<div id="suggestionInfoBar" class="suggestion-info-bar">
+    <span>推荐关联: <b id="suggestionTotal">0</b> 对</span>
+    <span class="legend"><span class="dot high"></span> 高置信</span>
+    <span class="legend"><span class="dot medium"></span> 中置信</span>
+    <span class="legend"><span class="dot low"></span> 低置信</span>
+    <span style="margin-left:auto; color:#666; font-size:11px;">点击虚线标签可高亮配对卡片</span>
+</div>
+
+<div class="canvas-wrapper">
+    <div id="canvas">
+        <svg id="suggestion-layer" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; overflow: visible;"></svg>
+    </div>
+</div>
+
+<script>
+    let activeCard = null;
+    let offsetX, offsetY;
+    const SNAP_THRESHOLD = 150;
+    let suggestionPairs = [];
+
+    // --- 核心提取引擎 ---
+    function getInvoiceCardIdentity(item, side) {
+        const safeGet = (val) => {
+            if (val === null || val === undefined || val === 'nan' || val === 'null' || val === 'None') return null;
+            return val;
+        };
+
+        let name = safeGet(item._company_name);
+        if (!name) {
+            const keys = Object.keys(item);
+            const kw = side === 'in'
+                ? ['销方名称', '销售方名称', '销方']
+                : ['购买方名称', '购方名称', '购方'];
+            const f = keys.find(k => kw.some(w => k.includes(w)));
+            name = f ? item[f] : '未知单位';
+        }
+
+        let amt = safeGet(item._amount);
+        if (!amt) {
+            const keys = Object.keys(item);
+            const f = keys.find(k => ['金额', '价税合计', '合计'].some(w => k.includes(w)));
+            amt = f ? item[f] : 0;
+        }
+
+        const finalName = (name || '未知单位').toString().trim();
+        const finalAmt = parseFloat((amt || 0).toString().replace(/,/g, '')) || 0;
+        return { name: finalName, amount: finalAmt };
+    }
+
+    // --- 解绑进销项关联 ---
+    async function unbindInvoiceMatch(inId, outId) {
+        if (!confirm('确定要解除此进销项关联吗？解绑后卡片将回到画布。')) return;
+        const res = await fetch('/api/unbind_invoice_match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ in_id: inId, out_id: outId })
+        });
+        if ((await res.json()).success) loadData();
+    }
+
+    // --- 拆分合并卡片 ---
+    async function splitMergedCard(mergeId, cardIds) {
+        if (!confirm(`确认拆分合并卡片？\n拆分后将恢复为 ${(cardIds.match(/,/g) || []).length + 1} 张单独的卡片。`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/delete_card_merge/${mergeId}`, {
+                method: 'DELETE'
+            });
+            const result = await response.json();
+            if (result.success) {
+                await loadData();
+            } else {
+                alert('拆分失败: ' + (result.error || '未知错误'));
+            }
+        } catch (error) {
+            alert('拆分失败: ' + error.message);
+        }
+    }
+
+    // --- 智能排序 ---
+    function triggerCardAutoArrange() {
+        setTimeout(() => {
+            const canvas = document.getElementById('canvas');
+            if (!canvas) return;
+
+            const inCards = Array.from(canvas.querySelectorAll('.in-card')).filter(c => c.style.display !== 'none');
+            const outCards = Array.from(canvas.querySelectorAll('.out-card')).filter(c => c.style.display !== 'none');
+
+            const leftX = 100;
+            const rightX = window.innerWidth - 360;
+            const ROW_H = 150;
+            const START_Y = 100;
+
+            function smartSort(cards) {
+                return cards.sort((a, b) => {
+                    const nameA = (a.dataset.name || '').toLowerCase();
+                    const nameB = (b.dataset.name || '').toLowerCase();
+                    const amtA = parseFloat(a.dataset.amount || 0);
+                    const amtB = parseFloat(b.dataset.amount || 0);
+                    if (nameA !== nameB) return nameA.localeCompare(nameB, 'zh-CN');
+                    return amtB - amtA;
+                });
+            }
+
+            const sortedIn = smartSort(inCards);
+            sortedIn.forEach((card, i) => {
+                card.style.left = leftX + 'px';
+                card.style.top = (START_Y + i * ROW_H) + 'px';
+                card.style.transition = 'top 0.3s ease';
+            });
+
+            const sortedOut = smartSort(outCards);
+            sortedOut.forEach((card, i) => {
+                card.style.left = rightX + 'px';
+                card.style.top = (START_Y + i * ROW_H) + 'px';
+                card.style.transition = 'top 0.3s ease';
+            });
+
+            const maxRows = Math.max(sortedIn.length, sortedOut.length);
+            canvas.style.height = (START_Y + maxRows * ROW_H + 200) + 'px';
+
+            if (suggestionPairs.length > 0) {
+                setTimeout(() => drawSuggestionLines(), 350);
+            }
+        }, 100);
+    }
+
+    // --- 加载数据 ---
+    async function loadData() {
+        const canvas = document.getElementById('canvas');
+        const matchedList = document.getElementById('matched-list');
+        const svg = document.getElementById('suggestion-layer');
+
+        canvas.querySelectorAll('.in-card, .out-card').forEach(c => c.remove());
+        matchedList.innerHTML = '正在同步云端数据...';
+        if (svg) svg.innerHTML = '';
+        document.querySelectorAll('.suggestion-tag').forEach(t => t.remove());
+
+        try {
+            const [inRes, outRes, matchedRes] = await Promise.all([
+                fetch('/api/get_invoice_norec_data/in').then(r => r.json()),
+                fetch('/api/get_invoice_norec_data/out').then(r => r.json()),
+                fetch('/api/get_invoice_matches').then(r => r.json())
+            ]);
+
+            // --- 渲染对账清单（无限滚动） ---
+            matchedList.innerHTML = '';
+            const matchData = (matchedRes.data || []);
+            const MATCH_PAGE_SIZE = 20;
+            let matchPage = 0;
+            let matchLoading = false;
+            const matchCountEl = document.getElementById('matched-count');
+            if (matchCountEl) matchCountEl.textContent = `${matchData.length} 条记录`;
+
+            if (matchData.length === 0) {
+                matchedList.innerHTML = '<div style="color: #999; text-align: center; padding: 20px;">暂无关联记录</div>';
+            }
+
+            function renderMatchBatch() {
+                const start = matchPage * MATCH_PAGE_SIZE;
+                const end = Math.min(start + MATCH_PAGE_SIZE, matchData.length);
+                for (let idx = start; idx < end; idx++) {
+                    const m = matchData[idx];
+                    const item = document.createElement('div');
+                    item.className = 'matched-item';
+                    const inAmt = parseFloat(m.in_amount || 0).toFixed(2);
+                    const outAmt = parseFloat(m.out_amount || 0).toFixed(2);
+                    item.innerHTML = `
+                        <div style="flex-grow: 1; display: flex; gap: 20px; align-items: flex-start;">
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="font-size: 11px; color: #4a90d9; margin-bottom: 2px;">进项发票</div>
+                                <div style="font-weight: bold; color: #1a2a3a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${m.in_company || '未知单位'}</div>
+                                <div style="font-size: 12px; color: #666; margin-top: 2px;">
+                                    <span style="color: #4a90d9; font-weight: 600;">${'\u00A5'}${inAmt}</span>
+                                    <span style="margin-left: 8px;">${m.in_date || '-'}</span>
+                                </div>
+                            </div>
+                            <div style="color: #ccc; font-size: 18px; align-self: center;">-</div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="font-size: 11px; color: #28a745; margin-bottom: 2px;">销项发票</div>
+                                <div style="font-weight: bold; color: #1a2a3a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${m.out_company || '未知单位'}</div>
+                                <div style="font-size: 12px; color: #666; margin-top: 2px;">
+                                    <span style="color: #28a745; font-weight: 600;">${'\u00A5'}${outAmt}</span>
+                                    <span style="margin-left: 8px;">${m.out_date || '-'}</span>
+                                </div>
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="font-size: 11px; color: #999; margin-bottom: 2px;">产品信息</div>
+                                <div style="font-weight: 500; color: #1a2a3a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${m.in_product || '-'}">${m.in_product || '-'}</div>
+                                <div style="font-size: 12px; color: #666; margin-top: 2px;">${m.out_product || '-'}</div>
+                            </div>
+                        </div>
+                        <button class="btn-unbind" onclick="unbindInvoiceMatch('${m.in_invoice_rowid}', '${m.out_invoice_rowid}')">解除</button>`;
+                    matchedList.appendChild(item);
+                }
+                matchPage++;
+                matchLoading = false;
+            }
+
+            if (matchData.length > 0) renderMatchBatch();
+
+            matchedList.onscroll = function () {
+                if (matchLoading) return;
+                const nearBottom = matchedList.scrollTop + matchedList.clientHeight >= matchedList.scrollHeight - 30;
+                if (nearBottom && matchPage * MATCH_PAGE_SIZE < matchData.length) {
+                    matchLoading = true;
+                    renderMatchBatch();
+                }
+            };
+
+            // --- 已绑定的 ID 集合（排除已绑定卡片在画布上显示） ---
+            const boundInIds = new Set(matchData.map(m => String(m.in_invoice_rowid)));
+            const boundOutIds = new Set(matchData.map(m => String(m.out_invoice_rowid)));
+
+            let inList = (inRes.data || []).filter(d => !boundInIds.has(String(d.id)));
+            let outList = (outRes.data || []).filter(d => !boundOutIds.has(String(d.id)));
+
+            // --- 获取推荐关联 ---
+            let suggestions = [];
+            try {
+                const sugRes = await fetch('/api/get_invoice_match_suggestions').then(r => r.json());
+                if (sugRes.success) suggestions = sugRes.suggestions || [];
+            } catch (e) { /* ignore */ }
+
+            // 建立 ID -> 数据的映射
+            const inMap = {};
+            inList.forEach(d => inMap[String(d.id)] = d);
+            const outMap = {};
+            outList.forEach(d => outMap[String(d.id)] = d);
+
+            // 按推荐配对排列
+            const usedInIds = new Set();
+            const usedOutIds = new Set();
+            const confOrder = { high: 0, medium: 1, low: 2 };
+            suggestions.sort((a, b) => (confOrder[a.confidence] || 9) - (confOrder[b.confidence] || 9));
+
+            const pairedRows = [];
+            suggestions.forEach(s => {
+                const iData = inMap[s.in_id];
+                const oData = outMap[s.out_id];
+                if (iData && oData) {
+                    pairedRows.push({ inData: iData, outData: oData, suggestion: s });
+                    usedInIds.add(s.in_id);
+                    usedOutIds.add(s.out_id);
+                }
+            });
+
+            const unpairedIn = inList.filter(d => !usedInIds.has(String(d.id)));
+            const unpairedOut = outList.filter(d => !usedOutIds.has(String(d.id)));
+
+            // 未配对按公司名排序
+            const sortByName = (list, side) => {
+                return list.sort((a, b) => {
+                    const infoA = getInvoiceCardIdentity(a, side);
+                    const infoB = getInvoiceCardIdentity(b, side);
+                    return infoA.name.localeCompare(infoB.name, 'zh') || infoA.amount - infoB.amount;
+                });
+            };
+            sortByName(unpairedIn, 'in');
+            sortByName(unpairedOut, 'out');
+
+            // 渲染卡片
+            const leftX = 100;
+            const rightX = window.innerWidth - 360;
+            let rowIdx = 0;
+
+            // 先渲染配对行
+            suggestionPairs = [];
+            pairedRows.forEach(pr => {
+                const y = 100 + rowIdx * 150;
+                createInvoiceCard(pr.inData, 'in', leftX, y);
+                createInvoiceCard(pr.outData, 'out', rightX, y);
+                suggestionPairs.push({
+                    inId: String(pr.inData.id),
+                    outId: String(pr.outData.id),
+                    confidence: pr.suggestion.confidence,
+                    reason: pr.suggestion.reason,
+                    y: y
+                });
+                rowIdx++;
+            });
+
+            // 再交错渲染未配对卡片
+            const maxUnpaired = Math.max(unpairedIn.length, unpairedOut.length);
+            for (let ui = 0; ui < maxUnpaired; ui++) {
+                const y = 100 + rowIdx * 150;
+                if (ui < unpairedIn.length) createInvoiceCard(unpairedIn[ui], 'in', leftX, y);
+                if (ui < unpairedOut.length) createInvoiceCard(unpairedOut[ui], 'out', rightX, y);
+                rowIdx++;
+            }
+
+            canvas.style.height = (rowIdx * 150 + 400) + 'px';
+            setTimeout(() => triggerCardAutoArrange(), 200);
+            setTimeout(() => drawSuggestionLines(), 500);
+            updateSuggestionInfoBar(suggestions);
+
+        } catch (e) {
+            matchedList.innerHTML = '<span style="color:red">数据解析失败: ' + e.message + '</span>';
+        }
+    }
+
+    // --- 推荐虚线绘制 ---
+    function drawSuggestionLines() {
+        const svg = document.getElementById('suggestion-layer');
+        if (!svg) return;
+        svg.innerHTML = '';
+        document.querySelectorAll('.suggestion-tag').forEach(t => t.remove());
+
+        const canvas = document.getElementById('canvas');
+        if (!canvas) return;
+
+        svg.setAttribute('width', canvas.scrollWidth);
+        svg.setAttribute('height', canvas.scrollHeight);
+
+        const colorMap = {
+            high:   { stroke: '#28a745', dash: '12,6', width: 3 },
+            medium: { stroke: '#fd7e14', dash: '10,5', width: 2.5 },
+            low:    { stroke: '#6c757d', dash: '8,4',  width: 2 }
+        };
+
+        suggestionPairs.forEach(pair => {
+            const inCard = canvas.querySelector(`.in-card[data-id="${pair.inId}"]`);
+            const outCard = canvas.querySelector(`.out-card[data-id="${pair.outId}"]`);
+            if (!inCard || !outCard) return;
+
+            const bLeft = parseFloat(inCard.style.left) || inCard.offsetLeft;
+            const bTop  = parseFloat(inCard.style.top) || inCard.offsetTop;
+            const bW    = inCard.offsetWidth || 280;
+            const bH    = inCard.offsetHeight || 150;
+
+            const iLeft = parseFloat(outCard.style.left) || outCard.offsetLeft;
+            const iTop  = parseFloat(outCard.style.top) || outCard.offsetTop;
+            const iH    = outCard.offsetHeight || 150;
+
+            const startX = bLeft + bW + 8;
+            const startY = bTop + bH / 2;
+            const endX   = iLeft - 8;
+            const endY   = iTop + iH / 2;
+
+            const style = colorMap[pair.confidence] || colorMap.low;
+            const midX = (startX + endX) / 2;
+
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`);
+            path.setAttribute('stroke', style.stroke);
+            path.setAttribute('stroke-width', style.width);
+            path.setAttribute('stroke-dasharray', style.dash);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('opacity', '1');
+            svg.appendChild(path);
+
+            const tagX = midX - 60;
+            const tagY = (startY + endY) / 2 - 12;
+            const tag = document.createElement('div');
+            tag.className = `suggestion-tag ${pair.confidence}`;
+            tag.style.left = tagX + 'px';
+            tag.style.top = tagY + 'px';
+            tag.textContent = pair.reason;
+            tag.onclick = () => highlightPair(pair.inId, pair.outId);
+            canvas.appendChild(tag);
+        });
+    }
+
+    // 高亮配对卡片
+    function highlightPair(inId, outId) {
+        document.querySelectorAll('.suggestion-highlight').forEach(c => c.classList.remove('suggestion-highlight'));
+        const canvas = document.getElementById('canvas');
+        const inCard = canvas.querySelector(`.in-card[data-id="${inId}"]`);
+        const outCard = canvas.querySelector(`.out-card[data-id="${outId}"]`);
+        if (inCard) inCard.classList.add('suggestion-highlight');
+        if (outCard) outCard.classList.add('suggestion-highlight');
+        setTimeout(() => {
+            if (inCard) inCard.classList.remove('suggestion-highlight');
+            if (outCard) outCard.classList.remove('suggestion-highlight');
+        }, 3000);
+        if (inCard) inCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // 更新推荐信息栏
+    function updateSuggestionInfoBar(suggestions) {
+        const bar = document.getElementById('suggestionInfoBar');
+        const total = document.getElementById('suggestionTotal');
+        if (!bar || !total) return;
+        total.textContent = suggestions.length;
+        if (suggestions.length > 0) bar.classList.add('active');
+        else bar.classList.remove('active');
+    }
+
+    // --- 创建发票卡片 ---
+    function createInvoiceCard(data, side, x, y) {
+        const div = document.createElement('div');
+        div.className = side === 'in' ? 'in-card' : 'out-card';
+        div.style.left = x + 'px';
+        div.style.top = y + 'px';
+        div.dataset.id = data.id;
+        div.dataset.side = side;
+
+        const info = getInvoiceCardIdentity(data, side);
+        div.dataset.amount = info.amount.toFixed(2);
+
+        const sourceTable = side === 'in' ? 'in_invoice' : 'out_invoice';
+
+        // 公司名
+        let companyName = '';
+        let companyLabel = '';
+        const keys = Object.keys(data);
+        if (side === 'in') {
+            const sellerKey = keys.find(k => k.includes('销方名称') || k.includes('销售方名称') || k.includes('销方'));
+            companyName = (sellerKey ? data[sellerKey] : null) || info.name || '未知单位';
+            companyLabel = '销方名称';
+        } else {
+            const buyerKey = keys.find(k => k.includes('购买方名称') || k.includes('购方名称') || k.includes('购方'));
+            companyName = (buyerKey ? data[buyerKey] : null) || info.name || '未知单位';
+            companyLabel = '购方名称';
+        }
+        div.dataset.name = companyName;
+
+        const productName = data['货物或应税劳务名称'] || data['产品名称'] || '-';
+        const specification = data['规格型号'] || '-';
+        const quantity = data['数量'] || 0;
+        const unitPrice = data['单价'] || 1.00;
+        const invoiceDate = data['开票日期'] || data['日期'] || '-';
+        const sideLabel = side === 'in' ? '进项发票' : '销项发票';
+        const sideColor = side === 'in' ? '#4a90d9' : '#28a745';
+
+        // 判断是否为合并卡片
+        const isMerged = data.is_merged === 1 || data.is_merged === '1';
+        const mergeId = data.merge_id || '';
+        const cardIds = data.card_ids || '';
+
+        let splitButtonHtml = '';
+        if (isMerged && mergeId) {
+            splitButtonHtml = `<button class="btn-restore-card" onclick="event.stopPropagation(); splitMergedCard('${mergeId}', '${cardIds}');" title="拆分为单张卡片">拆分</button>`;
+        }
+
+        div.innerHTML = `
+            <div style="font-size:9px; color:#999; margin-bottom:2px;">${companyLabel}</div>
+            <div style="font-weight:bold; border-bottom:1px solid rgba(0,0,0,0.08); padding-bottom:5px; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${companyName}">${companyName}</div>
+            <div style="font-size:11px; color:#666; line-height:1.3; margin-bottom:5px;">
+                <div>${invoiceDate}</div>
+                <div>${productName}</div>
+                <div>规格: ${specification}</div>
+                <div>数量: ${quantity} x ¥${parseFloat(unitPrice).toFixed(2)}</div>
+            </div>
+            <div style="margin-top:5px; font-size:16px; font-weight:bold; color:#333; text-align:left;">¥${div.dataset.amount}</div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:5px;">
+                <div style="font-size:10px; color:${sideColor}; font-weight:600;">${sideLabel}${isMerged ? ' (合并)' : ''}</div>
+                ${splitButtonHtml}
+            </div>`;
+
+        div.onmousedown = (e) => {
+            if (e.target.classList.contains('btn-restore-card')) return;
+            activeCard = div;
+            div.style.zIndex = 1001;
+            offsetX = e.clientX - div.offsetLeft;
+            offsetY = e.clientY - div.offsetTop;
+        };
+        document.getElementById('canvas').appendChild(div);
+    }
+
+    // --- 拖拽 & 磁吸 ---
+    document.onmousemove = (e) => {
+        if (!activeCard) return;
+        activeCard.style.left = (e.clientX - offsetX) + 'px';
+        activeCard.style.top = (e.clientY - offsetY) + 'px';
+
+        // 磁吸感应: in-card 吸引 out-card，反之亦然
+        const targetClass = activeCard.dataset.side === 'in' ? '.out-card' : '.in-card';
+        const targets = document.querySelectorAll(targetClass);
+        targets.forEach(t => {
+            const dist = Math.sqrt(
+                Math.pow(activeCard.offsetLeft - t.offsetLeft, 2) +
+                Math.pow(activeCard.offsetTop - t.offsetTop, 2)
+            );
+            if (dist < SNAP_THRESHOLD) t.classList.add('snapping');
+            else t.classList.remove('snapping');
+        });
+
+        if (suggestionPairs.length > 0) {
+            requestAnimationFrame(() => drawSuggestionLines());
+        }
+    };
+
+    document.onmouseup = async () => {
+        if (!activeCard) return;
+        const target = document.querySelector('.snapping');
+        if (target) {
+            const inId = activeCard.dataset.side === 'in' ? activeCard.dataset.id : target.dataset.id;
+            const outId = activeCard.dataset.side === 'out' ? activeCard.dataset.id : target.dataset.id;
+            const inCard = activeCard.dataset.side === 'in' ? activeCard : target;
+            const outCard = activeCard.dataset.side === 'out' ? activeCard : target;
+            const inAmt = parseFloat(inCard.dataset.amount || 0).toFixed(2);
+            const outAmt = parseFloat(outCard.dataset.amount || 0).toFixed(2);
+
+            if (confirm(`确定永久关联吗？\n进项发票: ${inCard.dataset.name || ''} ¥${inAmt}\n销项发票: ${outCard.dataset.name || ''} ¥${outAmt}\n\n关联后将保存至对账清单，刷新不丢失。`)) {
+                try {
+                    const res = await fetch('/api/save_invoice_match', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ in_id: inId, out_id: outId })
+                    });
+                    const result = await res.json();
+                    if (result.success) {
+                        loadData();
+                    } else {
+                        alert('关联失败: ' + (result.message || '未知错误'));
+                    }
+                } catch (e) {
+                    alert('关联请求异常: ' + e.message);
+                }
+            }
+            document.querySelectorAll('.snapping').forEach(c => c.classList.remove('snapping'));
+        }
+        activeCard.style.zIndex = 10;
+        activeCard = null;
+    };
+
+    // --- 页面初始化 ---
+    window.onload = () => {
+        loadData();
+    };
+</script>
+</body>
+</html>

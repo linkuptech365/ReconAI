@@ -1,0 +1,418 @@
+<!--
+  项目属性配置大弹窗（共享组件）
+  ============================================================
+  由 project_canvas.html 与 view2.html 通过 Jinja 的 include 指令共同引入，
+  避免同一份表单在两个页面各写一套（历史上曾出现过双份维护、字段漂移的问题）。
+
+  注：这段说明文字本身也踩过一次坑——之前这里直接写了真实的花括号语法
+  （形如 ｛% include %｝ 这种，本行用全角字符｛｝仅为举例、不是真代码）来
+  介绍用法，结果 Flask/Jinja2 把 HTML 注释里的这段说明文字当成了真正的模板
+  标签去解析：Jinja 的词法分析器根本不认识 HTML 注释语法，只会在整个源文件
+  里无差别扫描半角花括号定界符，而 include 标签缺少必填的模板名参数，于是
+  直接报错 TemplateSyntaxError: unexpected 'end of statement block'。教训：
+  本文件里任何要展示 Jinja/JS 语法样例的说明文字，都不要出现真实的半角
+  "花括号+百分号"或"双花括号"组合，宁可用文字描述或全角符号代替。
+
+  使用方式（JS）：
+    ProjectContextModal.open({
+      projectId:   123,          // 必填
+      contextId:   45,           // 选填：已知 context 行 id 时传入可省一次请求
+      projectName: '示例项目',    // 选填：弹窗标题副标题显示用
+      locked:      false,        // 选填：调用方已知项目/月份锁定时传 true，弹窗只读打开
+      onSaved:     (data) => {}  // 选填：保存成功后的回调，用于刷新调用页面数据
+    });
+
+  依赖：
+    static/css/project_context_modal.css
+    static/js/project_context_modal.js
+-->
+<div class="pcm-overlay" id="pcmOverlay" aria-hidden="true">
+  <div class="pcm-modal" role="dialog" aria-modal="true" aria-labelledby="pcmTitle">
+    <div class="pcm-header">
+      <div>
+        <div class="pcm-title" id="pcmTitle">项目属性配置</div>
+        <div class="pcm-subtitle" id="pcmProjectName">-</div>
+      </div>
+      <button type="button" class="pcm-close" id="pcmCloseBtn" aria-label="关闭">&times;</button>
+    </div>
+
+    <div class="pcm-lock-banner" id="pcmLockBanner" hidden></div>
+    <div class="pcm-error-banner" id="pcmErrorBanner" hidden></div>
+
+    <div class="pcm-body" id="pcmBody">
+      <!-- 项目基础信息：原本散落在项目卡片顶部的四类控制（改名称/改分类的独立
+           小弹窗、锁定开关按钮、人工核实标记按钮）统一收进这里，卡片顶部的锁定/
+           解锁/标记按钮仍保留、走各自的独立端点，两边写的是同一批数据库列。 -->
+      <section class="pcm-section">
+        <h3 class="pcm-section-title">项目基础信息</h3>
+        <div class="pcm-grid pcm-grid-3">
+          <label class="pcm-field">
+            <span>项目名称</span>
+            <input class="pcm-input" id="pcmProjectName2" placeholder="项目名称">
+          </label>
+          <label class="pcm-field">
+            <span>所属主体</span>
+            <select class="pcm-input" id="pcmProjectSource">
+              {% for e in entities|default([]) %}
+              <option value="{{ e.code }}">{{ e.short_name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="pcm-field">
+            <span>业务类型分类</span>
+            <select class="pcm-input" id="pcmProjectCategory"></select>
+          </label>
+        </div>
+        <div class="pcm-toggle-row">
+          <label class="pcm-switch">
+            <input type="checkbox" id="pcmIsLocked">
+            <span class="pcm-switch-track"></span>
+            <span>🔒 项目锁定</span>
+          </label>
+          <span class="pcm-hint" id="pcmLockRoleHint" hidden>仅管理员/财务可操作</span>
+          <span class="pcm-hint" id="pcmLockedInfo"></span>
+        </div>
+        <div class="pcm-toggle-row">
+          <label class="pcm-switch">
+            <input type="checkbox" id="pcmIsVerified">
+            <span class="pcm-switch-track"></span>
+            <span>✓ 财务人工核实</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- 基本信息 -->
+      <section class="pcm-section">
+        <h3 class="pcm-section-title">基本信息</h3>
+        <div class="pcm-grid pcm-grid-4">
+          <label class="pcm-field">
+            <span>对账年份</span>
+            <input class="pcm-input" id="pcmYear" placeholder="如：2024">
+          </label>
+          <label class="pcm-field">
+            <span>对账月份</span>
+            <input class="pcm-input" id="pcmMonth" placeholder="如：1-12">
+          </label>
+          <label class="pcm-field">
+            <span>发票税率</span>
+            <button type="button" class="pcm-rate-toggle" id="pcmInvoiceVatRate" data-value="13"
+                    title="点击切换税率档位">13%</button>
+          </label>
+          <div class="pcm-field pcm-readonly">
+            <span>增值税汇总</span>
+            <output id="pcmVatTotal">¥0.00</output>
+          </div>
+
+          <label class="pcm-field">
+            <span>采购合同金额</span>
+            <input class="pcm-input" type="number" step="0.01" id="pcmPurchaseContract" placeholder="0.00">
+          </label>
+          <label class="pcm-field">
+            <span>销售合同金额</span>
+            <input class="pcm-input" type="number" step="0.01" id="pcmSalesContract" placeholder="0.00">
+          </label>
+          <div class="pcm-field pcm-readonly">
+            <span>毛利润（合同口径）</span>
+            <output id="pcmGrossProfit">¥0.00</output>
+          </div>
+          <div class="pcm-field pcm-readonly">
+            <span>利润池（扣过单留点后）</span>
+            <output id="pcmEffectivePool">¥0.00</output>
+            <small id="pcmEffectivePoolHint" class="pcm-pool-hint" hidden></small>
+          </div>
+        </div>
+      </section>
+
+      <!-- 跨主体协作：销售侧 / 采购侧项目关联，分成与奖金按合并利润池在销售侧计提 -->
+      <section class="pcm-section" id="pcmLinkSection">
+        <h3 class="pcm-section-title">跨主体协作关联</h3>
+        <div id="pcmLinkLinked" hidden>
+          <div class="pcm-link-summary" id="pcmLinkSummary"></div>
+          <div class="pcm-grid pcm-grid-3">
+            <label class="pcm-field">
+              <span>内部结算金额</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmLinkAmount" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>内部结算状态</span>
+              <select class="pcm-input" id="pcmLinkStatus">
+                <option value="unbilled">内部挂账待结算</option>
+                <option value="invoiced">已内部开票</option>
+                <option value="settled">已内部转账结算</option>
+              </select>
+            </label>
+            <label class="pcm-field">
+              <span>备注</span>
+              <input class="pcm-input" id="pcmLinkRemark" placeholder="选填">
+            </label>
+          </div>
+          <div class="pcm-link-actions">
+            <button type="button" class="pcm-btn pcm-btn-primary" id="pcmLinkSaveBtn">保存关联信息</button>
+            <button type="button" class="pcm-btn pcm-btn-ghost" id="pcmLinkRemoveBtn">解除关联</button>
+          </div>
+        </div>
+        <div id="pcmLinkUnlinked" hidden>
+          <div class="pcm-grid pcm-grid-3">
+            <label class="pcm-field">
+              <span>本项目角色</span>
+              <select class="pcm-input" id="pcmLinkMyRole">
+                <option value="sales">销售侧（对外销售，计提分成）</option>
+                <option value="purchase">采购侧（向内部主体销售的上游）</option>
+              </select>
+            </label>
+            <label class="pcm-field">
+              <span>搜索对方项目</span>
+              <input class="pcm-input" id="pcmLinkSearch" placeholder="输入项目名称关键字">
+            </label>
+            <label class="pcm-field">
+              <span>对方项目</span>
+              <select class="pcm-input" id="pcmLinkCandidate"></select>
+            </label>
+          </div>
+          <div class="pcm-grid pcm-grid-3">
+            <label class="pcm-field">
+              <span>内部结算金额（留空则取合同额）</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmLinkNewAmount" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>一键生成：配套项目所属主体</span>
+              <select class="pcm-input" id="pcmLinkTargetSource">
+                {% for e in entities|default([]) %}
+                <option value="{{ e.code }}">{{ e.short_name }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+          <div class="pcm-link-actions">
+            <button type="button" class="pcm-btn pcm-btn-primary" id="pcmLinkCreateBtn">关联所选项目</button>
+            <button type="button" class="pcm-btn pcm-btn-ghost" id="pcmLinkGenerateBtn">一键生成配套项目</button>
+          </div>
+        </div>
+        <p class="pcm-hint" id="pcmLinkMsg"></p>
+        <p class="pcm-hint">
+          关联后，销售侧的分成与销售代表奖金基于“自身毛利 + 采购侧毛利”的合并利润池计算；采购侧不计提分成，保存时相关字段自动清零。
+          内部往来在合并毛利层面自然抵消，大盘合同总额可切换为“合并口径”剔除内部金额。
+        </p>
+      </section>
+
+      <!-- 过单 & 税务筹划 -->
+      <section class="pcm-section">
+        <h3 class="pcm-section-title">过单 &amp; 税务筹划</h3>
+        <div class="pcm-toggle-row">
+          <label class="pcm-switch">
+            <input type="checkbox" id="pcmIsPassthrough">
+            <span class="pcm-switch-track"></span>
+            <span>启用项目级过单留点</span>
+          </label>
+          <label class="pcm-switch">
+            <input type="checkbox" id="pcmIsTaxPlanning">
+            <span class="pcm-switch-track"></span>
+            <span>按税务筹划 / 无票采购核销处理（本项目无销售收入）</span>
+          </label>
+        </div>
+        <div class="pcm-grid pcm-grid-3" id="pcmPassthroughFields">
+          <label class="pcm-field">
+            <span>过单留点比例%</span>
+            <input class="pcm-input" type="number" step="0.01" id="pcmPassthroughRate" placeholder="0.00">
+          </label>
+          <label class="pcm-field">
+            <span>过单留点固定金额（优先于比例）</span>
+            <input class="pcm-input" type="number" step="0.01" id="pcmPassthroughAmount" placeholder="0.00">
+          </label>
+          <label class="pcm-field">
+            <span>过单说明</span>
+            <input class="pcm-input" id="pcmPassthroughNote" placeholder="选填">
+          </label>
+        </div>
+        <p class="pcm-hint">
+          利润池 = 毛利润 − 过单留点金额（固定金额优先，未填固定金额时按比例 × 毛利润计算）。
+          跨主体联动的销售侧项目，毛利润为"自身毛利 + 采购侧毛利"的合并毛利，再扣过单留点。
+          关键人分成与销售代表奖金均基于这个"利润池"计算，与下方各关键人自己的"过单留点比例%"是两套独立机制。
+        </p>
+      </section>
+
+      <!-- 关键人分成 -->
+      <section class="pcm-section">
+        <div class="pcm-section-header">
+          <h3 class="pcm-section-title">关键人分成</h3>
+          <div class="pcm-tabs" id="pcmKpTabs">
+            <button type="button" class="pcm-tab active" data-kp="1">关键人1</button>
+            <button type="button" class="pcm-tab" data-kp="2">关键人2</button>
+            <button type="button" class="pcm-tab" data-kp="3">关键人3</button>
+          </div>
+        </div>
+
+        <!-- 关键人1 -->
+        <div class="pcm-kp-panel active" id="pcmKpPanel1" data-kp="1">
+          <div class="pcm-grid pcm-grid-3">
+            <label class="pcm-field">
+              <span>名称</span>
+              <input class="pcm-input" id="pcmKp1Name" placeholder="选填">
+            </label>
+            <label class="pcm-field">
+              <span>分成计算基数</span>
+              <select class="pcm-input" id="pcmKp1CalcBase">
+                <option value="net_profit">纯利润（利润池 − 前序关键人分成，默认）</option>
+                <option value="gross_profit">利润池（毛利润 − 过单留点）</option>
+                <option value="contract">销售合同额</option>
+                <option value="fixed">固定金额（不乘比例）</option>
+              </select>
+            </label>
+            <label class="pcm-field">
+              <span>过单留点比例%（关键人1专属）</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp1PassthroughRate" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>分成比例%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp1Ratio" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>固定金额</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp1Amount" placeholder="0.00">
+            </label>
+            <div></div>
+            <label class="pcm-field">
+              <span>增值税率%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp1VatRate" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>所得税率%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp1IncomeTaxRate" placeholder="0.00">
+            </label>
+            <div></div>
+          </div>
+          <div class="pcm-grid pcm-grid-4 pcm-readonly-row">
+            <div class="pcm-field pcm-readonly"><span>未税金额</span><output id="pcmKp1Pretax">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly"><span>增值税</span><output id="pcmKp1Vat">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly"><span>所得税</span><output id="pcmKp1IncomeTax">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly pcm-readonly-highlight"><span>去税合计</span><output id="pcmKp1Net">¥0.00</output></div>
+          </div>
+        </div>
+
+        <!-- 关键人2 -->
+        <div class="pcm-kp-panel" id="pcmKpPanel2" data-kp="2">
+          <div class="pcm-grid pcm-grid-3">
+            <label class="pcm-field">
+              <span>名称</span>
+              <input class="pcm-input" id="pcmKp2Name" placeholder="选填">
+            </label>
+            <label class="pcm-field">
+              <span>分成计算基数</span>
+              <select class="pcm-input" id="pcmKp2CalcBase">
+                <option value="net_profit">纯利润（利润池 − 前序关键人分成，默认）</option>
+                <option value="gross_profit">利润池（毛利润 − 过单留点）</option>
+                <option value="contract">销售合同额</option>
+                <option value="fixed">固定金额（不乘比例）</option>
+              </select>
+            </label>
+            <div></div>
+            <label class="pcm-field">
+              <span>分成比例%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp2Ratio" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>固定金额</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp2Amount" placeholder="0.00">
+            </label>
+            <div></div>
+            <label class="pcm-field">
+              <span>增值税率%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp2VatRate" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>所得税率%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp2IncomeTaxRate" placeholder="0.00">
+            </label>
+            <div></div>
+          </div>
+          <div class="pcm-grid pcm-grid-4 pcm-readonly-row">
+            <div class="pcm-field pcm-readonly"><span>未税金额</span><output id="pcmKp2Pretax">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly"><span>增值税</span><output id="pcmKp2Vat">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly"><span>所得税</span><output id="pcmKp2IncomeTax">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly pcm-readonly-highlight"><span>去税合计</span><output id="pcmKp2Net">¥0.00</output></div>
+          </div>
+        </div>
+
+        <!-- 关键人3 -->
+        <div class="pcm-kp-panel" id="pcmKpPanel3" data-kp="3">
+          <div class="pcm-grid pcm-grid-3">
+            <label class="pcm-field">
+              <span>名称</span>
+              <input class="pcm-input" id="pcmKp3Name" placeholder="选填">
+            </label>
+            <label class="pcm-field">
+              <span>分成计算基数</span>
+              <select class="pcm-input" id="pcmKp3CalcBase">
+                <option value="net_profit">纯利润（利润池 − 前序关键人分成，默认）</option>
+                <option value="gross_profit">利润池（毛利润 − 过单留点）</option>
+                <option value="contract">销售合同额</option>
+                <option value="fixed">固定金额（不乘比例）</option>
+              </select>
+            </label>
+            <div></div>
+            <label class="pcm-field">
+              <span>分成比例%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp3Ratio" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>固定金额</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp3Amount" placeholder="0.00">
+            </label>
+            <div></div>
+            <label class="pcm-field">
+              <span>增值税率%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp3VatRate" placeholder="0.00">
+            </label>
+            <label class="pcm-field">
+              <span>所得税率%</span>
+              <input class="pcm-input" type="number" step="0.01" id="pcmKp3IncomeTaxRate" placeholder="0.00">
+            </label>
+            <div></div>
+          </div>
+          <div class="pcm-grid pcm-grid-4 pcm-readonly-row">
+            <div class="pcm-field pcm-readonly"><span>未税金额</span><output id="pcmKp3Pretax">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly"><span>增值税</span><output id="pcmKp3Vat">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly"><span>所得税</span><output id="pcmKp3IncomeTax">¥0.00</output></div>
+            <div class="pcm-field pcm-readonly pcm-readonly-highlight"><span>去税合计</span><output id="pcmKp3Net">¥0.00</output></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 销售代表奖金 -->
+      <section class="pcm-section">
+        <h3 class="pcm-section-title">销售代表奖金</h3>
+        <div class="pcm-grid pcm-grid-3">
+          <label class="pcm-field">
+            <span>销售代表名称</span>
+            <input class="pcm-input" id="pcmSrName" placeholder="选填">
+          </label>
+          <label class="pcm-field">
+            <span>奖金比例%</span>
+            <input class="pcm-input" type="number" step="0.01" id="pcmSrBonusRate" placeholder="0.00">
+          </label>
+          <label class="pcm-field">
+            <span>增值税率%</span>
+            <input class="pcm-input" type="number" step="0.01" id="pcmSrVatRate" placeholder="0.00">
+          </label>
+        </div>
+        <div class="pcm-grid pcm-grid-3 pcm-readonly-row">
+          <div class="pcm-field pcm-readonly"><span>未去税金额</span><output id="pcmSrPretax">¥0.00</output></div>
+          <div class="pcm-field pcm-readonly"><span>增值税</span><output id="pcmSrVat">¥0.00</output></div>
+          <div class="pcm-field pcm-readonly pcm-readonly-highlight"><span>奖金</span><output id="pcmSrBonus">¥0.00</output></div>
+        </div>
+      </section>
+
+      <!-- 备注 -->
+      <section class="pcm-section">
+        <h3 class="pcm-section-title">备注</h3>
+        <textarea class="pcm-input pcm-textarea" id="pcmRemark" placeholder="请输入备注信息..." rows="3"></textarea>
+      </section>
+    </div>
+
+    <div class="pcm-footer">
+      <span class="pcm-save-state" id="pcmSaveState"></span>
+      <button type="button" class="pcm-btn pcm-btn-ghost" id="pcmCancelBtn">取消</button>
+      <button type="button" class="pcm-btn pcm-btn-primary" id="pcmSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
